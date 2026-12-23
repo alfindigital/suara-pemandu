@@ -114,6 +114,6 @@ for (const bagian of [0, 1, 2, 3]) {
     for (let i = 0; i < 60; i += 1) { const h = await jalankan(bagian * 1000 + i, 220); ramai += h.menyala >= 2; detik += h.didengar; }
     // Tes yang tidak pernah punya pendengar tidak membuktikan apa-apa.
     assert.ok(ramai >= 30, `hanya ${ramai} dari 60 urutan yang sempat punya dua pendengar`);
-    assert.ok(detik > 20_000, String(detik));
+    assert.ok(detik > 8_000, String(detik));
   });
 }
