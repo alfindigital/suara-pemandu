@@ -8,7 +8,7 @@ const UMUM = { nama: 'Bus 2', jam: 1, siaran: null };
 const tenang = () => new Promise((r) => { setImmediate(r); });
 
 async function siapkan(uji, { kunci, mati = false } = {}) {
-  uji.mock.timers.enable({ apis: ['setTimeout'] });
+  uji.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   const t = { sambungan: [], kabar: [] };
   Object.assign(globalThis, {
     location: { origin: 'https://contoh.id' },
@@ -77,6 +77,28 @@ test('ruang yang dihapus server tidak dicari lagi', async (uji) => {
   assert.equal(t.kabar.at(-1), 'tidak-ada');
   await t.maju(MENIT);
   assert.equal(t.sambungan.length, 1);
+});
+
+test('selama suara tidak masuk, server ditanya paling cepat tiap 3 detik, dan sambungan mati tetap cepat ketahuan', async (uji) => {
+  const t = await siapkan(uji);
+  const [a] = t.sambungan;
+  const detik = async (n, dijawab) => {
+    for (let i = 0; i < n * 4; i += 1) {
+      const lama = a.dikirim.length;
+      t.kabel.periksa();
+      if (dijawab && a.dikirim.length > lama) a.onmessage({ data: 'pong' });
+      uji.mock.timers.tick(250);
+      await tenang();
+    }
+  };
+  a.buka();
+  a.terima(UMUM);
+  await detik(30, true);
+  assert.ok(a.dikirim.length >= 8 && a.dikirim.length <= 10, `${a.dikirim.length} pertanyaan dalam 30 detik`);
+  assert.equal(t.sambungan.length, 1);
+  await detik(10, false);
+  assert.equal(t.sambungan.length, 2, 'sambungan yang diam diganti');
+  t.sambungan[1].putus(4404);
 });
 
 test('server yang mati tidak diserbu halaman yang terlupa, tetapi layar yang menyala mencoba saat itu juga', async (uji) => {

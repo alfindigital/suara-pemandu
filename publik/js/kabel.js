@@ -13,6 +13,7 @@ export function sambungKabar(kode, { kunci, saat }) {
   let jaga = 0;
   let ditanya = false; // sudah mengirim ping dan menunggu pong
   let diakui = false; // server sudah menerima kunci pemandu di sambungan ini
+  let hidup = 0; // jam terakhir ada kabar apa pun dari server
   let tamat = false;
 
   const lapor = (d) => {
@@ -39,7 +40,7 @@ export function sambungKabar(kode, { kunci, saat }) {
 
   // Menunggu tanda hidup. Sambungan yang diam dianggap mati, karena HP sering tidak memberi tahu.
   const tungguJawab = (ms) => { ditanya = true; clearTimeout(jaga); jaga = setTimeout(ulang, ms); };
-  const tandaHidup = () => { ditanya = false; clearTimeout(jaga); jaga = setTimeout(periksa, DETAK); };
+  const tandaHidup = () => { ditanya = false; hidup = Date.now(); clearTimeout(jaga); jaga = setTimeout(periksa, DETAK); };
   function periksa(ms = TUNGGU_JAWAB) {
     if (ws?.readyState !== 1 || ditanya) return;
     ws.send('ping');
@@ -104,7 +105,9 @@ export function sambungKabar(kode, { kunci, saat }) {
 
   return {
     tanya,
-    periksa: () => periksa(4_000),
+    // Dipanggil 4 kali per detik selama suara tidak masuk. Yang baru saja memberi kabar tidak ditanya lagi, karena
+    // tiap pertanyaan ikut memakan jatah harian server.
+    periksa: () => { if (Date.now() - hidup > 3_000) periksa(4_000); },
     // Server memutus sambungan yang mengirim perintah sebelum kuncinya diterima.
     kirim(isi) {
       if (ws?.readyState !== 1 || !diakui) return false;
