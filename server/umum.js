@@ -6,11 +6,11 @@ export function acak(byte) {
   return btoa(String.fromCharCode(...b)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
 }
 
-// 100000 sampai 999999, semua sama peluangnya. Sisa di atas kelipatan 900.000 dibuang supaya tidak berat sebelah.
+// Delapan angka, 90 juta kemungkinan, semua sama peluangnya. Sisa di atas kelipatan 90 juta dibuang supaya tidak berat sebelah.
 export function kodeAcak(ambil = () => crypto.getRandomValues(new Uint32Array(1))[0]) {
   let n;
-  do n = ambil(); while (n >= 4_294_800_000);
-  return String(100_000 + (n % 900_000));
+  do n = ambil(); while (n >= 4_230_000_000);
+  return String(10_000_000 + (n % 90_000_000));
 }
 
 export async function sidik(teks) {

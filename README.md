@@ -8,7 +8,7 @@ Di demo itu, siapa pun yang punya kode bisa mendengar, tetapi membuat ruang perl
 
 ## Cara pakai
 
-1. Pemandu mengisi nama rombongan, lalu membagikan link, kode 6 angka, atau kode QR.
+1. Pemandu mengisi nama rombongan, lalu membagikan link, kode 8 angka, atau kode QR.
 2. Rombongan membuka link dan menekan **Dengarkan**. Boleh sebelum pemandu mulai.
 3. Pemandu menekan **Mulai siaran**. Suara masuk ke semua HP yang sudah menekan Dengarkan.
 
@@ -25,7 +25,7 @@ Uji sendiri dengan HP rombonganmu sebelum berangkat: tekan Dengarkan, kunci laya
 - **Layar HP pemandu harus menyala** selama siaran. Aplikasi meminta HP menahannya, tetapi mode hemat baterai bisa menolak.
 - **Data pendengar sekitar 14 MB per jam.** Diukur di Chrome: suara Opus 24 kbps, 30 kbps termasuk bungkus paketnya.
 - **Jaringan yang menahan UDP tidak bisa dipakai**, misalnya sebagian Wi-Fi kantor dan hotel. Pindah ke data seluler.
-- **Siapa pun yang punya link atau kode bisa mendengar.** Kode terdiri dari 6 angka. Percobaan menebak dibatasi, tetapi jangan pakai untuk pembicaraan rahasia.
+- **Siapa pun yang punya link atau kode bisa mendengar.** Kode terdiri dari 8 angka. Percobaan menebak diperlambat, bukan dicegah, jadi jangan pakai untuk pembicaraan rahasia.
 - **Suara lewat server Cloudflare.** Aplikasi ini tidak merekam dan tidak menyimpannya.
 - **Yang disimpan server:** nama ruang, sidik kunci pemandu, waktu siaran, dan jumlah detik mendengar per hari. Selama siaran ditambah nomor acak, nomor sambungan, dan waktu masuk tiap pendengar, yang dihapus saat siaran berakhir. Ruang dihapus sendiri setelah lama tidak dipakai.
 
@@ -34,7 +34,7 @@ Uji sendiri dengan HP rombonganmu sebelum berangkat: tekan Dengarkan, kunci laya
 Perlu akun Cloudflare. Paket gratis cukup untuk mulai.
 
 1. Buka [Realtime, Serverless SFU](https://dash.cloudflare.com/?to=/:account/realtime/sfu) di dasbor Cloudflare, lalu buat satu app. Simpan App ID dan App Secret. Secret hanya tampil sekali.
-2. Tekan tombol di bawah, lalu isi App ID, App Secret, dan sandi pemandu karanganmu.
+2. Tekan tombol di bawah, lalu isi App ID, App Secret, dan sandi pemandu karanganmu, minimal 12 karakter.
 3. Buka alamat situsmu. Alamat yang baru dibuat kadang perlu satu menit sebelum menjawab. Untuk membuat ruang, pemandu mengetik sandi itu.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/alfindigital/suara-pemandu)

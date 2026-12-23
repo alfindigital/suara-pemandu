@@ -5,25 +5,25 @@ import { BATAS_TUNGGU, bacaPandu, bidang, hitungan, jamDinding, jeda, jedaKabar,
 const KUNCI = 'abcdefghijklmnopqrstuvwxyz_-0123';
 
 test('kode dibaca dari angka, angka berspasi, dan link utuh', () => {
-  for (const teks of ['482913', '482 913', ' 482-913 ', '482.913', 'https://contoh.id/d/#482913', '#482913', '482\u00a0913']) assert.equal(kodeDari(teks), '482913', teks);
-  for (const teks of ['', null, undefined, '48291', '4829134', '082913', 'abcdef', 'https://contoh.id/482913', '482913x', '#']) assert.equal(kodeDari(teks), '', String(teks));
+  for (const teks of ['48291307', '4829 1307', ' 4829-1307 ', '4829.1307', 'https://contoh.id/d/#48291307', '#48291307', '482 913 07', '4829\u00a01307']) assert.equal(kodeDari(teks), '48291307', teks);
+  for (const teks of ['', null, undefined, '4829130', '482913071', '08291307', 'abcdefgh', 'https://contoh.id/48291307', '48291307x', '#']) assert.equal(kodeDari(teks), '', String(teks));
 });
 
 test('alamat pemandu: kunci dipisah dari kode, bentuk lain ditolak', () => {
-  assert.deepEqual(bacaPandu('#482913'), { kode: '482913', kunci: '' });
-  assert.deepEqual(bacaPandu(`#482913.${KUNCI}`), { kode: '482913', kunci: KUNCI });
-  for (const x of ['', '#', '#48291', '#482913.', '#482913.pendek', `#482913.${KUNCI}x`, `#482913.${KUNCI} `]) assert.equal(bacaPandu(x), null, x);
+  assert.deepEqual(bacaPandu('#48291307'), { kode: '48291307', kunci: '' });
+  assert.deepEqual(bacaPandu(`#48291307.${KUNCI}`), { kode: '48291307', kunci: KUNCI });
+  for (const x of ['', '#', '#4829130', '#48291307.', '#48291307.pendek', `#48291307.${KUNCI}x`, `#48291307.${KUNCI} `]) assert.equal(bacaPandu(x), null, x);
 });
 
 test('link rombongan tidak pernah memuat kunci pemandu', () => {
-  assert.equal(linkDengar('https://contoh.id', '482913'), 'https://contoh.id/d/#482913');
+  assert.equal(linkDengar('https://contoh.id', '48291307'), 'https://contoh.id/d/#48291307');
   assert.equal(linkDengar.length, 2, 'linkDengar tidak menerima kunci');
-  assert.ok(linkPindah('https://contoh.id', '482913', KUNCI).endsWith(`/pandu/#482913.${KUNCI}`));
-  assert.deepEqual(bacaPandu(new URL(linkPindah('https://contoh.id', '482913', KUNCI)).hash), { kode: '482913', kunci: KUNCI });
+  assert.ok(linkPindah('https://contoh.id', '48291307', KUNCI).endsWith(`/pandu/#48291307.${KUNCI}`));
+  assert.deepEqual(bacaPandu(new URL(linkPindah('https://contoh.id', '48291307', KUNCI)).hash), { kode: '48291307', kunci: KUNCI });
 });
 
 test('penulisan kode, waktu, dan lama', () => {
-  assert.equal(tulisKode('482913'), '482\u00a0913');
+  assert.equal(tulisKode('48291307'), '4829 1307');
   assert.deepEqual([0, 9.9, 65, 3599, 3600, 3725, -5].map(hitungan), ['0:00', '0:09', '1:05', '59:59', '1:00:00', '1:02:05', '0:00']);
   assert.deepEqual([0, 40, 60, 750, 3600, 5400, 3665, 86_400, -3].map(lama), ['0 detik', '40 detik', '1 menit', '12 menit 30 detik', '1 jam', '1 jam 30 menit', '1 jam 1 menit', '24 jam', '0 detik']);
   assert.equal(jamDinding(new Date(2027, 1, 8, 9, 5).getTime()), '09.05');

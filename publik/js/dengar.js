@@ -305,7 +305,7 @@ $('gantiCara').addEventListener('click', () => {
 $('masuk').addEventListener('submit', (e) => {
   e.preventDefault();
   const isi = kodeDari($('isiKode').value);
-  tulis($('galatKode'), isi ? '' : 'Kodenya 6 angka, misalnya 482 913.');
+  tulis($('galatKode'), isi ? '' : 'Kodenya 8 angka, misalnya 4829 1307.');
   tampil($('galatKode'), !isi);
   if (isi === kode && isi) location.reload();
   else if (isi) location.assign(linkDengar('', isi));

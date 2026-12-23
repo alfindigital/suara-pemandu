@@ -32,7 +32,7 @@ $('buat').addEventListener('submit', async (e) => {
 $('masuk').addEventListener('submit', (e) => {
   e.preventDefault();
   const kode = kodeDari($('isiKode').value);
-  galat('galatKode', kode ? '' : 'Kodenya 6 angka, misalnya 482 913.');
+  galat('galatKode', kode ? '' : 'Kodenya 8 angka, misalnya 4829 1307.');
   if (kode) location.assign(linkDengar('', kode));
 });
 

@@ -92,7 +92,7 @@ input {
   background: var(--surface); color: var(--ink); font: inherit; font-size: 1.125rem;
 }
 ::placeholder { color: var(--muted); opacity: 1; }
-input.angka6 { font-family: var(--rambu); font-size: 1.5rem; letter-spacing: 0.12em; }
+input.isian-kode { font-family: var(--rambu); font-size: 1.5rem; letter-spacing: 0.06em; }
 .galat { background: var(--ink); color: var(--bg); padding: 12px 14px; border-radius: 6px; }
 
 /* Payung: gambar dan tulisan ditumpuk di satu kotak grid.
@@ -149,8 +149,9 @@ details > :last-child { padding-bottom: 20px; }
 .pembuka p { margin-top: 10px; }
 .blok { margin-top: 28px; }
 .blok h2 { margin-bottom: 12px; }
-.sebaris { display: grid; grid-template-columns: 1fr auto; gap: 10px; }
-.sebaris button { width: auto; }
+.sebaris { display: flex; flex-wrap: wrap; gap: 10px; }
+.sebaris input { flex: 1 1 6.5em; min-width: 0; } /* 6.5em memuat 8 angka. Kalau tidak cukup, tombolnya turun ke bawah. */
+.sebaris button { flex: 0 1 auto; width: auto; }
 .ruangku { list-style: none; padding: 0; display: grid; }
 .ruangku a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; border-bottom: 1px solid var(--halus); color: var(--ink); font-weight: 700; overflow-wrap: anywhere; }
 .ruangku span { font-family: var(--rambu); white-space: nowrap; }

@@ -65,7 +65,7 @@ test('tebakan yang meleset kena denda lewat jalur mana pun', async () => {
     ['/siap', { isi: { nomor: 'x' }, kunci: KUNCI }],
     ['/selesai', { isi: {}, kunci: KUNCI }],
   ]) {
-    const r = await t.minta(`/ruang/482913${jalur}`, opsi);
+    const r = await t.minta(`/ruang/48291307${jalur}`, opsi);
     assert.deepEqual([r.status, r.d.galat, r.biaya], [404, 'tidak-ada', 41], jalur);
   }
   assert.equal((await t.minta('/ruang', { isi: { nama: 'A', sandi: 'salah' } })).biaya, 60 + 40);
@@ -73,7 +73,7 @@ test('tebakan yang meleset kena denda lewat jalur mana pun', async () => {
   // Dua jalur ini menjawab sama untuk ruang yang ada dan yang tidak, jadi tidak bisa dipakai menebak.
   const { d } = await t.minta('/ruang', { isi: { nama: 'A', sandi: 'sandi yang benar' } });
   for (const [jalur, isi] of [['/pergi', { slot: 'x' }], ['/jawab', { slot: 'x', sdp: TAWARAN }]]) {
-    const [ada, tidak] = [await t.minta(`/ruang/${d.kode}${jalur}`, { isi }), await t.minta(`/ruang/482913${jalur}`, { isi })];
+    const [ada, tidak] = [await t.minta(`/ruang/${d.kode}${jalur}`, { isi }), await t.minta(`/ruang/48291307${jalur}`, { isi })];
     assert.deepEqual([ada.status, ada.d], [tidak.status, tidak.d], jalur);
   }
   assert.equal((await t.minta(`/ruang/${d.kode}`)).biaya, 1, 'yang benar tidak didenda');
@@ -82,6 +82,7 @@ test('tebakan yang meleset kena denda lewat jalur mana pun', async () => {
 test('membuat ruang: tertutup kalau belum disetel, perlu sandi, atau terbuka kalau memang diminta', async () => {
   const buat = async (vars, isi) => (await siapkan(vars).minta('/ruang', { isi: { nama: 'Bus 2', ...isi } })).d.galat;
   assert.equal(await buat({ SANDI_PEMANDU: undefined }), 'belum-dibuka');
+  assert.equal(await buat({ SANDI_PEMANDU: 'umroh-2027!' }, { sandi: 'umroh-2027!' }), 'belum-dibuka', 'sandi 11 huruf terlalu mudah ditebak');
   assert.equal(await buat({}), 'sandi');
   assert.equal(await buat({}, { sandi: 'sandi yang benar' }), undefined);
   assert.equal(await buat({ BUKA_UNTUK_UMUM: 'ya' }), undefined);
@@ -100,7 +101,7 @@ const kabelTiruan = () => {
 
 test('WebSocket: pengirim yang membanjiri diputus dan hampir tidak menulis apa pun', async () => {
   const t = siapkan();
-  const ruang = t.env.RUANG.get('482913');
+  const ruang = t.env.RUANG.get('48291307');
   ruang.inti.sfu = new SfuTiruan();
   await ruang.buat({ nama: 'Bus 2', sidik: await sidik(KUNCI) });
   await ruang.siap(KUNCI, (await ruang.siarkan(KUNCI, 'tawaran', '0')).nomor);
@@ -133,7 +134,7 @@ test('WebSocket: pengirim yang membanjiri diputus dan hampir tidak menulis apa p
 
 test('alarm yang gagal diulang paling cepat lima menit kemudian', async () => {
   const t = siapkan();
-  const ruang = t.env.RUANG.get('482913');
+  const ruang = t.env.RUANG.get('48291307');
   ruang.inti.alarm = async () => { throw new Error('rusak'); };
   await ruang.alarm();
   assert.ok(t.alarm - Date.now() > 299_000, String(t.alarm));

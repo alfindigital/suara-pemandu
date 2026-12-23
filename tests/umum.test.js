@@ -4,13 +4,18 @@ import { bacaBatas } from '../server/batas.js';
 import { IntiKuota } from '../server/kuota.js';
 import { Sfu } from '../server/sfu.js';
 import { acak, beberapa, kodeAcak, kunciIp, rapikanNama, samaSandi, samaSidik } from '../server/umum.js';
+import { kodeDari, tulisKode } from '../publik/js/hitung.js';
 import { simpananMap } from './bantu.js';
 
-test('kode ruang selalu enam angka dan tidak berat sebelah di ujung', () => {
-  const urut = [4_294_967_295, 4_294_800_000, 4_294_799_999];
-  assert.equal(kodeAcak(() => urut.shift()), '999999');
-  assert.equal(kodeAcak(() => 0), '100000');
-  for (let i = 0; i < 2000; i += 1) assert.match(kodeAcak(), /^[1-9]\d{5}$/);
+test('kode ruang selalu delapan angka, tidak berat sebelah di ujung, dan diterima halaman', () => {
+  const urut = [4_294_967_295, 4_230_000_000, 4_229_999_999];
+  assert.equal(kodeAcak(() => urut.shift()), '99999999');
+  assert.equal(kodeAcak(() => 0), '10000000');
+  for (let i = 0; i < 2000; i += 1) {
+    const kode = kodeAcak();
+    assert.match(kode, /^[1-9]\d{7}$/);
+    assert.equal(kodeDari(tulisKode(kode)), kode);
+  }
   assert.match(acak(24), /^[\w-]{32}$/);
 });
 

@@ -29,7 +29,7 @@ async function siapkan(uji, { kunci, mati = false } = {}) {
     },
   });
   t.maju = async (ms) => { for (let i = 0; i < ms; i += 1_000) { uji.mock.timers.tick(1_000); await tenang(); } };
-  t.kabel = sambungKabar('482913', { kunci, saat: (d) => t.kabar.push(d.galat || 'ok') });
+  t.kabel = sambungKabar('48291307', { kunci, saat: (d) => t.kabar.push(d.galat || 'ok') });
   await tenang();
   return t;
 }
@@ -37,7 +37,7 @@ async function siapkan(uji, { kunci, mati = false } = {}) {
 test('perintah pemandu baru dikirim setelah server menerima kuncinya', async (uji) => {
   const t = await siapkan(uji, { kunci: 'rahasia' });
   const [a] = t.sambungan;
-  assert.equal(a.alamat, 'wss://contoh.id/api/ruang/482913/ws');
+  assert.equal(a.alamat, 'wss://contoh.id/api/ruang/48291307/ws');
   assert.equal(t.kabel.kirim({ bisu: true }), false, 'belum tersambung');
   a.buka();
   a.terima(UMUM);

@@ -4,21 +4,21 @@ export const HILANG = 4_000; // pemandu yang tidak tersambung selama ini mulai m
 export const SENYAP = 6_000; // pemandu tidak mengirim paket selama ini dianggap putus
 export const BATAS_TUNGGU = 60 * 60_000; // pendengar berhenti menunggu supaya baterai tidak terkuras
 
-// Menerima 6 angka, 6 angka berspasi, atau link rombongan yang ditempel utuh.
+// Menerima 8 angka, 8 angka berspasi, atau link rombongan yang ditempel utuh.
 export function kodeDari(teks) {
   const t = String(teks ?? '');
   const angka = t.slice(t.lastIndexOf('#') + 1).replace(/[\s.-]/g, '');
-  return /^[1-9]\d{5}$/.test(angka) ? angka : '';
+  return /^[1-9]\d{7}$/.test(angka) ? angka : '';
 }
 
 export function bacaPandu(pagar) {
-  const m = /^#([1-9]\d{5})(?:\.([\w-]{32}))?$/.exec(pagar);
+  const m = /^#([1-9]\d{7})(?:\.([\w-]{32}))?$/.exec(pagar);
   return m ? { kode: m[1], kunci: m[2] || '' } : null;
 }
 
 export const linkDengar = (asal, kode) => `${asal}/d/#${kode}`;
 export const linkPindah = (asal, kode, kunci) => `${asal}/pandu/#${kode}.${kunci}`;
-export const tulisKode = (kode) => `${kode.slice(0, 3)}\u00a0${kode.slice(3)}`;
+export const tulisKode = (kode) => `${kode.slice(0, 4)} ${kode.slice(4)}`;
 
 const dua = (n) => String(n).padStart(2, '0');
 
@@ -94,7 +94,7 @@ const UDP_DITAHAN = 'Jaringan ini mungkin menahan panggilan suara. Kalau memakai
 const GALAT = {
   nama: 'Isi nama rombongan dulu.',
   sandi: 'Sandi pemandu salah.',
-  'belum-dibuka': 'Situs ini belum menetapkan sandi pemandu. Pemilik situs perlu mengisi SANDI_PEMANDU.',
+  'belum-dibuka': 'Situs ini belum menetapkan sandi pemandu. Pemilik situs perlu mengisi SANDI_PEMANDU, minimal 12 karakter.',
   'belum-dipasang': 'Situs ini belum disetel. Pemilik situs perlu mengisi REALTIME_APP_ID dan REALTIME_APP_SECRET.',
   laju: 'Terlalu banyak percobaan dari jaringan ini. Tunggu satu menit, lalu coba lagi.',
   jaringan: 'Tidak tersambung ke server. Cek internet HP ini, lalu coba lagi.',
@@ -106,7 +106,7 @@ const layar = (kata, judul, rinci, tombol, masalah = false) => ({ kata, judul, r
 
 // Yang dilihat pendengar. Setiap keadaan punya kata, judul, dan langkah berikutnya.
 export function layarDengar({ ruang, ingin, tahap, pernah, galat, tertahan, sepi, bosan }) {
-  if (ruang?.galat === 'tanpa-kode') return layar('Kode', 'Masuk ke ruang', 'Ketik 6 angka dari pemandu, atau buka link yang dibagikannya.', '');
+  if (ruang?.galat === 'tanpa-kode') return layar('Kode', 'Masuk ke ruang', 'Ketik 8 angka dari pemandu, atau buka link yang dibagikannya.', '');
   if (galat === 'tanpa-rtc') return layar('Gagal', 'Browser ini tidak bisa memutar siaran', 'Buka link yang sama di Chrome atau Safari versi terbaru.', '', true);
   if (ruang?.galat === 'tidak-ada') return layar('Tidak ada', 'Ruang ini tidak ada', 'Cek lagi kodenya, atau minta link baru ke pemandu.', '', true);
   if (!ruang) {

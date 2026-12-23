@@ -12,13 +12,14 @@ const STATUS = {
   sfu: 502, 'belum-dipasang': 503, sibuk: 503,
 };
 const TEBAKAN = ['tidak-ada', 'kunci', 'sandi'];
-const RUTE = /^\/api\/ruang\/(\d{6})(?:\/(ws|siaran|siap|selesai|dengar|jawab|pergi))?$/;
+const RUTE = /^\/api\/ruang\/(\d{8})(?:\/(ws|siaran|siap|selesai|dengar|jawab|pergi))?$/;
 
 const kirim = (hasil) => json(hasil, hasil.galat ? STATUS[hasil.galat] || 500 : 200);
 const dariNama = (ruang, nama) => ruang.get(ruang.idFromName(nama));
 
 // Satu jatah per alamat internet: 600 per menit. Panggilan biasa 1, membuat ruang 60, salah tebak 40.
-// Satu rombongan yang memakai Wi-Fi hotel yang sama tetap muat, penebak kode tidak.
+// Satu rombongan yang memakai Wi-Fi hotel yang sama tetap muat. Penebak hanya diperlambat: hitungan Cloudflare tidak
+// persis, dan tebakan serentak pernah lolos sekitar 1.000 per menit. Karena itu kodenya 8 angka dan sandi pendek ditolak.
 async function laju(env, request, biaya) {
   const { success } = await env.LAJU.limit({ key: kunciIp(request.headers.get('CF-Connecting-IP')), delta: biaya });
   return success;
@@ -44,7 +45,7 @@ async function buatRuang(env, batas, isi) {
   const nama = rapikanNama(isi.nama);
   if (!nama) return { galat: 'nama' };
   if (!batas.terbuka) {
-    if (!env.SANDI_PEMANDU) return { galat: 'belum-dibuka' };
+    if (String(env.SANDI_PEMANDU ?? '').length < 12) return { galat: 'belum-dibuka' };
     if (!(await samaSandi(isi.sandi, env.SANDI_PEMANDU))) return { galat: 'sandi' };
   }
   const kunci = acak(24);
