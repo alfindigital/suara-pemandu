@@ -2,9 +2,9 @@
 
 Satu orang bicara, satu rombongan mendengar di HP masing-masing. Untuk umroh, wisata kota, museum, dan kunjungan pabrik. Pemandu dan rombongan cukup membuka link di browser, tanpa aplikasi dan tanpa akun.
 
-**Coba langsung:** https://suara-pemandu.toolsbisnis.tech
+**Demo:** https://suara-pemandu.toolsbisnis.tech
 
-Situs itu demo kecil: 10 pendengar tiap ruang, 90 menit sekali siaran, dan jatah bersama 220 jam mendengar per 31 hari. Untuk dipakai sungguhan, pasang di akun Cloudflare sendiri.
+Di demo itu, siapa pun yang punya kode bisa mendengar, tetapi membuat ruang perlu sandi pemandu. Cloudflare belum punya batas biaya untuk layanan suaranya, jadi demo tanpa sandi bisa dipakai orang iseng untuk menimbulkan tagihan. Untuk mencoba semuanya, pasang di akun Cloudflare sendiri.
 
 ## Cara pakai
 
@@ -27,7 +27,7 @@ Uji sendiri dengan HP rombonganmu sebelum berangkat: tekan Dengarkan, kunci laya
 - **Jaringan yang menahan UDP tidak bisa dipakai**, misalnya sebagian Wi-Fi kantor dan hotel. Pindah ke data seluler.
 - **Siapa pun yang punya link atau kode bisa mendengar.** Kode terdiri dari 6 angka. Percobaan menebak dibatasi, tetapi jangan pakai untuk pembicaraan rahasia.
 - **Suara lewat server Cloudflare.** Aplikasi ini tidak merekam dan tidak menyimpannya.
-- Yang disimpan server: nama ruang, sidik kunci pemandu, waktu siaran, dan jumlah detik mendengar per hari. Ruang dihapus sendiri setelah lama tidak dipakai.
+- **Yang disimpan server:** nama ruang, sidik kunci pemandu, waktu siaran, dan jumlah detik mendengar per hari. Selama siaran ditambah nomor acak, nomor sambungan, dan waktu masuk tiap pendengar, yang dihapus saat siaran berakhir. Ruang dihapus sendiri setelah lama tidak dipakai.
 
 ## Pasang di akun Cloudflare sendiri
 
@@ -56,7 +56,7 @@ Ubah di `wrangler.jsonc`, bagian `vars`. Isian yang salah menghentikan server, s
 
 | Nama | Bawaan | Artinya |
 |---|---|---|
-| `BUKA_UNTUK_UMUM` | `tidak` | `ya` berarti siapa pun bisa membuat ruang tanpa sandi |
+| `BUKA_UNTUK_UMUM` | `tidak` | `ya` berarti siapa pun bisa membuat ruang tanpa sandi. Baca bagian Biaya dulu |
 | `BATAS_PENDENGAR` | 100 | Pendengar bersamaan di satu ruang |
 | `BATAS_MENIT` | 240 | Lama sekali siaran sebelum berhenti sendiri |
 | `BATAS_JAM_DENGAR` | 40000 | Jumlah jam mendengar semua ruang dalam 31 hari terakhir |
@@ -66,7 +66,7 @@ Ubah di `wrangler.jsonc`, bagian `vars`. Isian yang salah menghentikan server, s
 
 Cloudflare Realtime memberi 1.000 GB gratis tiap bulan, lalu USD 0.05 per GB ([harga resmi](https://developers.cloudflare.com/realtime/sfu/platform/pricing/), dicek 23 Desember 2026). Batas bawaan 40.000 jam mendengar kira-kira 540 GB.
 
-Jatah dihitung dari lama mendengar, bukan dari meteran Cloudflare. Orang yang mengubah halaman pemandu bisa mengirim suara lebih besar, jadi beri sandi pemandu hanya ke orang yang kamu percaya.
+Jatah di aplikasi ini menghitung lama mendengar, bukan besar data. Orang yang mengubah halaman pemandu bisa mengirim data jauh lebih besar. Cloudflare bisa mengirim [pemberitahuan anggaran](https://developers.cloudflare.com/billing/manage/budget-alerts/), tetapi [batas biayanya](https://developers.cloudflare.com/billing/manage/spend-management/) belum mencakup Realtime. Jadi biarkan `BUKA_UNTUK_UMUM` tetap `tidak`, dan beri sandi pemandu hanya ke orang yang kamu percaya.
 
 Paket gratis Workers punya batas harian. Kalau batas itu habis, layanan berhenti sampai besok, bukan menagih.
 

@@ -1,6 +1,6 @@
 // Halaman pendengar.
 import { $, ambil, api, simpan, tampil, tidur, tulis } from './umum.js';
-import { BATAS_TUNGGU, bidang, hitungan, jeda, kodeDari, laporanLayar, layarDengar, linkDengar, pencatat } from './hitung.js';
+import { bidang, hitungan, jeda, kodeDari, laporanLayar, layarDengar, linkDengar, pencatat, penunggu } from './hitung.js';
 import { sambungKabar } from './kabel.js';
 import { bisaRtc, langgan, tungguPulih, ukur } from './rtc.js';
 import { buatPemutar, caraBawaan } from './suara.js';
@@ -30,7 +30,7 @@ let tujuan = ''; // siaran yang sedang dicoba
 let slot = typeof dulu.slot === 'string' ? dulu.slot : '';
 let putaran = 0; // naik setiap kali upaya lama dibatalkan
 let bedaJam = 0;
-let menunggu = 0;
+let sudahBosan = penunggu();
 let mati = null; // { sejak, suara } selama layar terkunci
 let lalu = {};
 
@@ -124,6 +124,12 @@ async function masuk(batal) {
   }
 }
 
+function tungguPemandu() {
+  putaran += 1;
+  lepas();
+  Object.assign(s, { tahap: 'tunggu', galat: '' });
+}
+
 async function coba(tunda = 0) {
   putaran += 1;
   const giliran = putaran;
@@ -134,10 +140,8 @@ async function coba(tunda = 0) {
   if (tunda) await tidur(tunda);
   for (let ke = 1; !batal(); ke += 1) {
     const h = s.ruang.siaran;
-    if (!h?.aktif || h.putus) {
-      lepas();
-      s.tahap = 'tunggu';
-      s.galat = '';
+    if (!h || h.putus) {
+      tungguPemandu();
       gambar();
       return;
     }
@@ -208,16 +212,13 @@ function terima(d) {
   if (s.tahap === 'diam' || s.tahap === 'tunggu') s.galat = s.galat === 'tanpa-rtc' || s.galat === 'kuota' ? s.galat : '';
   const h = d.siaran;
   if (s.ingin && !h && s.tahap !== 'tunggu') {
-    putaran += 1;
-    lepas();
+    tungguPemandu();
     slot = '';
-    Object.assign(s, { tahap: 'tunggu', galat: '' });
-    menunggu = Date.now();
     catat();
   }
   // Seluruh rombongan mendapat kabar pada detik yang sama, jadi masuknya disebar sampai 1,5 detik.
   const lain = s.tahap === 'tunggu' || h?.nomor !== (s.tahap === 'dengar' ? nomor : tujuan);
-  if (s.ingin && h?.aktif && !h.putus && lain) coba(Math.random() * 1_500);
+  if (s.ingin && h && !h.putus && lain) coba(Math.random() * 1_500);
   gambar();
 }
 
@@ -248,7 +249,7 @@ async function pantau() {
   if (bangun) lalu.saat = kini;
   lalu.tahan = pemutar.tertahan() ? lalu.tahan || kini : 0;
   s.tertahan = !!lalu.tahan && kini - lalu.tahan > 1_500;
-  if (s.tahap === 'tunggu' && kini - menunggu > BATAS_TUNGGU) {
+  if (sudahBosan(s.tahap !== 'tunggu' || !!s.ruang.siaran, kini)) {
     hentikan();
     s.bosan = true;
   } else if (s.tahap === 'dengar') {
@@ -284,7 +285,7 @@ $('dengar').addEventListener('click', () => {
   if (pemutar) pemutar.tutup();
   pemutar = buatPemutar(cara, s.ruang.nama);
   Object.assign(s, { ingin: true, galat: '', bosan: false });
-  menunggu = Date.now();
+  sudahBosan = penunggu();
   lalu = {};
   catat();
   coba();

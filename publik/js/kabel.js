@@ -1,7 +1,7 @@
 // Kabar keadaan ruang. Lewat WebSocket kalau bisa. Kalau tidak bisa, keadaan ditanya lewat HTTP
 // setiap kali mencoba menyambung lagi, jadi halaman tetap benar di jaringan yang menahan WebSocket.
 import { api } from './umum.js';
-import { jeda } from './hitung.js';
+import { jedaKabar } from './hitung.js';
 
 const DETAK = 25_000;
 const TUNGGU_JAWAB = 8_000;
@@ -12,6 +12,7 @@ export function sambungKabar(kode, { kunci, saat }) {
   let nanti = 0;
   let jaga = 0;
   let ditanya = false; // sudah mengirim ping dan menunggu pong
+  let diakui = false; // server sudah menerima kunci pemandu di sambungan ini
   let tamat = false;
 
   const lapor = (d) => {
@@ -33,7 +34,7 @@ export function sambungKabar(kode, { kunci, saat }) {
     if (tamat) return;
     gagal += 1;
     clearTimeout(nanti);
-    nanti = setTimeout(async () => { await tanya(); buka(); }, jeda(gagal));
+    nanti = setTimeout(async () => { await tanya(); buka(); }, jedaKabar(gagal));
   }
 
   // Menunggu tanda hidup. Sambungan yang diam dianggap mati, karena HP sering tidak memberi tahu.
@@ -56,18 +57,22 @@ export function sambungKabar(kode, { kunci, saat }) {
       return;
     }
     ws = baru;
+    diakui = false;
     tungguJawab(12_000);
     baru.onopen = () => { if (ws === baru && kunci) baru.send(JSON.stringify({ kunci })); };
     baru.onmessage = (e) => {
       if (ws !== baru) return;
       gagal = 0;
       tandaHidup();
-      if (e.data !== 'pong') lapor(JSON.parse(e.data));
+      if (e.data === 'pong') return;
+      const d = JSON.parse(e.data);
+      if ('pendengar' in d) diakui = true; // hanya kabar untuk pemandu yang memuat jumlah pendengar
+      lapor(d);
     };
     baru.onclose = (e) => {
       if (ws !== baru) return;
       if (e.code === 4404) lapor({ galat: 'tidak-ada' });
-      else if (e.code === 1008 && kunci) lapor({ galat: 'kunci' });
+      else if (e.code === 1008 && kunci && !diakui) lapor({ galat: 'kunci' });
       else ulang();
     };
   }
@@ -100,8 +105,9 @@ export function sambungKabar(kode, { kunci, saat }) {
   return {
     tanya,
     periksa: () => periksa(4_000),
+    // Server memutus sambungan yang mengirim perintah sebelum kuncinya diterima.
     kirim(isi) {
-      if (ws?.readyState !== 1) return false;
+      if (ws?.readyState !== 1 || !diakui) return false;
       ws.send(JSON.stringify(isi));
       return true;
     },

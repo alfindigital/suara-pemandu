@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bacaPandu, bidang, hitungan, jamDinding, jeda, kalimatGalat, kodeDari, lama, laporanLayar, layarDengar, layarPandu, linkDengar, linkPindah, pencatat, tulisKode } from '../publik/js/hitung.js';
+import { BATAS_TUNGGU, bacaPandu, bidang, hitungan, jamDinding, jeda, jedaKabar, kalimatGalat, kodeDari, lama, laporanLayar, layarDengar, layarPandu, linkDengar, linkPindah, pencatat, penunggu, tulisKode } from '../publik/js/hitung.js';
 
 const KUNCI = 'abcdefghijklmnopqrstuvwxyz_-0123';
 
@@ -34,6 +34,40 @@ test('jeda mencoba lagi naik sampai 15 detik dan selalu diacak', () => {
   assert.deepEqual([0, 1].map((x) => Math.round(jeda(5, () => x))), [12_000, 18_000]);
 });
 
+test('kabar ruang yang gagal terus dijarangkan sampai 5 menit sekali', () => {
+  assert.deepEqual([1, 40, 41, 5_000].map((n) => jedaKabar(n, () => 0.5)), [1000, 15_000, 300_000, 300_000]);
+});
+
+const MENIT = 60_000;
+// Menjalankan hitungan seperti halaman: dipanggil tiap `tiap` milidetik selama `menit`.
+function tungguSelama(bosan, dari, menit, { ada = false, tiap = 250 } = {}) {
+  let kini = dari;
+  for (; kini < dari + menit * MENIT; kini += tiap) if (bosan(ada, kini)) return { bosan: true, kini };
+  return { bosan: false, kini };
+}
+
+test('pendengar berhenti menunggu setelah 60 menit tanpa siaran, bukan 60 menit sejak menekan Dengarkan', () => {
+  const awal = Date.UTC(2027, 1, 8);
+  assert.equal(BATAS_TUNGGU, 60 * MENIT);
+  const b = penunggu();
+  // Siaran 80 menit, lalu pemandunya terputus dan siarannya berakhir.
+  const siar = tungguSelama(b, awal, 80, { ada: true });
+  assert.equal(siar.bosan, false);
+  const sepi = tungguSelama(b, siar.kini, 58);
+  assert.equal(sepi.bosan, false);
+  assert.equal(tungguSelama(b, sepi.kini, 3).bosan, true);
+});
+
+test('hitungan menunggu tetap benar di tab yang dijarangkan, dan HP yang tertidur tidak dihitung', () => {
+  const awal = Date.UTC(2027, 1, 8);
+  const jarang = tungguSelama(penunggu(), awal, 70, { tiap: MENIT });
+  assert.ok(jarang.bosan && jarang.kini - awal <= 61 * MENIT, 'browser hanya membangunkan halaman semenit sekali');
+  const b = penunggu();
+  tungguSelama(b, awal, 5);
+  assert.equal(b(false, awal + 200 * MENIT), false, 'HP bangun setelah tertidur lama');
+  assert.equal(tungguSelama(b, awal + 200 * MENIT + 250, 60).bosan, true);
+});
+
 test('bidang payung naik mengikuti keras suara dan tidak pernah lewat 8', () => {
   const dariDb = (db) => bidang(10 ** (db / 10), 1);
   assert.deepEqual([-80, -54, -49, -34, -24, -14, 0].map(dariDb), [0, 0, 1, 4, 6, 8, 8]);
@@ -63,7 +97,7 @@ test('laporan layar terkunci jujur ke dua arah', () => {
 });
 
 const BATAS = { pendengar: 10, menit: 90 };
-const siaran = (ubah = {}) => ({ nomor: 'n', aktif: true, bisu: false, putus: false, mulai: 0, habis: 1, ...ubah });
+const siaran = (ubah = {}) => ({ nomor: 'n', bisu: false, putus: false, mulai: 0, habis: 1, ...ubah });
 const ruang = (ubah = {}) => ({ nama: 'Bus 2', jam: 0, siaran: null, akhir: null, batas: BATAS, ...ubah });
 
 test('setiap keadaan pendengar punya kata, judul, penjelasan, dan tombol yang benar', () => {
@@ -75,12 +109,12 @@ test('setiap keadaan pendengar punya kata, judul, penjelasan, dan tombol yang be
     [{ ruang: { galat: 'tidak-ada' } }, 'Ruang ini tidak ada', ''],
     [{ ruang: ruang() }, 'Pemandu belum mulai', 'dengar'],
     [{ ruang: ruang({ siaran: siaran() }) }, 'Pemandu sedang siaran', 'dengar'],
-    [{ ruang: ruang({ siaran: siaran({ aktif: false }) }) }, 'Pemandu belum mulai', 'dengar'],
     [{ ruang: ruang({ akhir: { jam: 0 } }) }, 'Siaran sudah selesai', 'dengar'],
     [{ ruang: ruang(), bosan: true }, 'Berhenti menunggu', 'dengar'],
+    [{ ruang: ruang({ siaran: siaran() }), bosan: true }, 'Pemandu sedang siaran', 'dengar'],
     [{ ruang: ruang({ siaran: siaran() }), galat: 'kuota' }, 'Jatah mendengar situs ini habis', 'dengar'],
     [{ ingin: true, tahap: 'tunggu', ruang: ruang() }, 'Menunggu pemandu', 'berhenti'],
-    [{ ingin: true, tahap: 'tunggu', ruang: ruang({ siaran: siaran({ aktif: false }) }) }, 'Menunggu pemandu', 'berhenti'],
+    [{ ingin: true, tahap: 'tunggu', ruang: ruang({ siaran: siaran({ putus: true }) }) }, 'Suara pemandu terputus', 'berhenti'],
     [{ ingin: true, tahap: 'tunggu', ruang: ruang({ akhir: { jam: 0 } }) }, 'Siaran selesai', 'berhenti'],
     [{ ingin: true, tahap: 'sambung', ruang: ruang({ siaran: siaran() }) }, 'Menyambungkan suara', 'berhenti'],
     [{ ingin: true, tahap: 'sambung', pernah: true, ruang: ruang({ siaran: siaran() }) }, 'Menyambung lagi', 'berhenti'],
@@ -111,7 +145,6 @@ test('setiap keadaan pemandu punya kata, judul, penjelasan, dan tombol yang bena
     [{ ruang: r, tahap: 'diam', alasan: 'tidak-ada' }, 'Ruang ini tidak ada', ''],
     [{ ruang: r, tahap: 'diam' }, 'Siap siaran', 'mulai'],
     [{ ruang: ruang({ siaran: siaran() }), tahap: 'diam' }, 'Siaran masih berjalan', 'lanjut'],
-    [{ ruang: ruang({ siaran: siaran({ aktif: false }) }), tahap: 'diam' }, 'Siap siaran', 'mulai'],
     [{ ruang: r, tahap: 'izin' }, 'Izinkan mikrofon', 'batal'],
     [{ ruang: r, tahap: 'sambung', gagal: '' }, 'Menyambungkan', 'batal'],
     [{ ruang: r, tahap: 'sambung', gagal: 'tidak-tersambung' }, 'Belum tersambung', 'batal'],
@@ -130,6 +163,7 @@ test('setiap keadaan pemandu punya kata, judul, penjelasan, dan tombol yang bena
     [{ ruang: r, tahap: 'diam', alasan: 'izin-ditolak' }, 'Mikrofon belum diizinkan', 'mulai'],
     [{ ruang: r, tahap: 'diam', alasan: 'tanpa-rtc' }, 'Browser ini tidak bisa siaran', ''],
     [{ ruang: r, tahap: 'diam', alasan: 'belum-dipasang' }, 'Siaran tidak bisa dimulai', 'mulai'],
+    [{ ruang: r, tahap: 'diam', alasan: 'tidak-tersambung' }, 'Siaran tidak bisa dimulai', 'mulai'],
   ];
   for (const [s, judul, tombol] of kasus) {
     const l = layarPandu(s);
@@ -140,6 +174,7 @@ test('setiap keadaan pemandu punya kata, judul, penjelasan, dan tombol yang bena
   // Saran pindah jaringan hanya muncul kalau memang jalur suaranya yang tidak tembus.
   const saran = (gagal) => /data seluler/.test(layarPandu({ ruang: r, tahap: 'sambung', gagal }).rinci);
   assert.deepEqual(['tidak-tersambung', 'jaringan', 'sfu'].map(saran), [true, false, false]);
+  assert.deepEqual(['tidak-tersambung', 'jaringan', 'sfu'].map((g) => /data seluler/.test(kalimatGalat(g))), [true, false, false]);
 });
 
 test('galat server punya kalimat, dan yang tidak dikenal tidak dibocorkan mentah', () => {

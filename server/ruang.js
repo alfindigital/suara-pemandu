@@ -6,30 +6,36 @@ import { acak, beberapa, samaSidik, sidik } from './umum.js';
 
 const MENIT = 60_000;
 const HARI = 24 * 60 * MENIT;
-const CEK_TIAP = MENIT;
+const CEK_TIAP = 5 * MENIT;
 const SEKALI_CEK = 40; // paket gratis Workers membatasi 50 permintaan keluar per panggilan
 const BATAS_JAWAB = MENIT;
 const BATAS_SAMBUNG = 2 * MENIT;
 const PEMANDU_HILANG = 5 * MENIT;
-const COBA_TUTUP = 30;
+const COBA_TUTUP = 5;
+const ALARM_SEMENIT = 20;
+const JEDA_BISU = 300;
 const BELUM_ADA_SUARA = ['not_found_track_error', 'empty_track_error'];
+
+// Jeda sebelum penutupan yang gagal dicoba lagi: 5, 15, 45 detik, lalu 2 dan 7 menit.
+const jedaTutup = (ke) => (ke ? 5_000 * 3 ** (ke - 1) : 1_000);
 
 export class IntiRuang {
   constructor({ simpanan, sfu, kuota, batas, kabari, jam = Date.now }) {
     Object.assign(this, { simpanan, sfu, kuota, batas, kabari, jam });
-    this.r = null;
-    this.giliran = new Map();
-    this.sapuLalu = 0;
+    Object.assign(this, { r: null, giliran: new Map(), upaya: '', sapuLalu: 0, tanyaLalu: 0, bisuLalu: 0, menitAlarm: 0, alarmKe: 0 });
   }
 
   async muat() {
     this.r = (await this.simpanan.ambil()) ?? null;
+    // Cloudflare membuang alarm yang gagal berkali-kali, misalnya saat jatah tulis harian habis atau pengaturannya salah.
+    // Tanpa alarm, siaran tidak pernah berakhir sendiri. Karena itu dipasang lagi begitu server bangun.
+    if (this.r && !(await this.simpanan.adaAlarm())) await this.#jadwal().catch((e) => this.#gagal(e));
   }
 
   async buat({ nama, sidik: s }) {
     const kini = this.jam();
     if (this.r && (this.r.siaran || this.r.habis > kini)) return { galat: 'terpakai' };
-    this.r = { nama, sidik: s, habis: kini + this.batas.hari * HARI, siaran: null, akhir: null, slot: {}, sisa: [] };
+    this.r = { nama, sidik: s, habis: kini + this.batas.hari * HARI, siaran: null, calon: null, akhir: null, slot: {}, sisa: [] };
     await this.#simpan();
     await this.#jadwal();
     return { habis: this.r.habis };
@@ -43,7 +49,7 @@ export class IntiRuang {
       nama: r.nama,
       jam: this.jam(),
       habis: r.habis,
-      siaran: s && !s.tutup ? { nomor: s.nomor, aktif: s.aktif, bisu: s.bisu, putus: s.hilang > 0, mulai: s.mulai, habis: s.habis } : null,
+      siaran: s && !s.tutup ? { nomor: s.nomor, bisu: s.bisu, putus: s.hilang > 0, mulai: s.mulai, habis: s.habis } : null,
       akhir: r.akhir,
       batas: { pendengar: batas.pendengar, menit: batas.menit },
       ...(pemandu && { pendengar: Object.values(r.slot).filter((p) => p.siap).length }),
@@ -51,17 +57,20 @@ export class IntiRuang {
   }
 
   async cocok(kunci) {
-    return !!this.r && typeof kunci === 'string' && kunci.length <= 100 && samaSidik(await sidik(kunci), this.r.sidik);
+    const { r } = this;
+    return !!r && typeof kunci === 'string' && kunci.length <= 100 && samaSidik(await sidik(kunci), r.sidik);
   }
 
-  // Pemandu mulai, atau menyambung lagi. Menyambung lagi tidak memperpanjang batas waktu.
+  // Pemandu mulai, menyambung lagi, atau pindah HP. Sumber barunya baru dicatat sebagai calon. Siaran yang sedang
+  // berjalan tidak disentuh, jadi upaya yang gagal atau dibatalkan tidak memutus HP yang masih siaran.
   async siarkan(kunci, sdp, mid) {
     if (!this.r) return { galat: 'tidak-ada' };
     if (!(await this.cocok(kunci))) return { galat: 'kunci' };
-    const r = this.r;
+    const { r } = this;
+    const lama = r.siaran;
+    if (lama && (lama.tutup || this.jam() >= lama.habis) && !(await this.#selesai('waktu'))) return { galat: 'sfu' };
     const nomor = acak(9);
-    this.percobaan = nomor;
-    if (r.siaran && (r.siaran.tutup || this.jam() >= r.siaran.habis) && !(await this.#selesai('waktu'))) return { galat: 'sfu' };
+    this.upaya = nomor;
     let sesi;
     let jawaban;
     try {
@@ -70,42 +79,48 @@ export class IntiRuang {
     } catch (e) {
       return this.#gagal(e);
     }
-    if (this.percobaan !== nomor || this.r !== r || r.siaran?.tutup) {
-      if (this.r) await this.#sisihkan(sesi, mid);
-      return { galat: 'berganti' };
-    }
-    const kini = this.jam();
-    const lama = r.siaran;
-    const habis = lama?.habis ?? kini + this.batas.menit * MENIT;
-    r.siaran = { nomor, sesi, mid, mulai: lama?.mulai ?? kini, habis, aktif: false, bisu: false, hilang: 0, tutup: 0 };
-    if (lama) await this.#sisihkan(lama.sesi, lama.mid);
-    else {
-      await this.#simpan();
-      await this.#jadwal();
-    }
-    return { nomor, sdp: jawaban.sdp, habis };
+    // Calon yang batal tidak perlu ditutup: tidak ada pendengar di sana, dan browsernya memutus sendiri.
+    if (this.upaya !== nomor || this.r !== r) return { galat: 'berganti' };
+    r.calon = { nomor, sesi, mid };
+    await this.#simpan();
+    return { nomor, sdp: jawaban.sdp };
   }
 
-  // Dipanggil setelah browser pemandu benar-benar mengirim suara. Baru saat ini pendengar diajak masuk.
-  async siap(kunci, nomor) {
+  // Dipanggil setelah browser pemandu benar-benar mengirim suara. Baru saat ini calon menggantikan sumber lama
+  // dan pendengar diajak masuk. Menyambung lagi tidak memperpanjang batas waktu.
+  async siap(kunci, nomor, bisu = false) {
     if (!this.r) return { galat: 'tidak-ada' };
     if (!(await this.cocok(kunci))) return { galat: 'kunci' };
-    const s = this.r.siaran;
-    if (!s || s.tutup || s.nomor !== nomor) return { galat: 'berganti' };
-    Object.assign(s, { aktif: true, hilang: 0 });
-    this.r.akhir = null;
-    this.r.habis = Math.max(this.r.habis, this.jam() + this.batas.hari * HARI);
+    const { r } = this;
+    const { calon, siaran: lama } = r;
+    if (!calon || calon.nomor !== nomor) return { galat: 'berganti' };
+    const kini = this.jam();
+    const { mulai, habis } = lama ?? { mulai: kini, habis: kini + this.batas.menit * MENIT };
+    this.upaya = ''; // HP lain yang sedang menyambung harus bertanya dulu, tidak langsung merebut
+    r.siaran = { ...calon, mulai, habis, bisu, hilang: 0, tutup: 0 };
+    Object.assign(r, { calon: null, akhir: null, habis: Math.max(r.habis, kini + this.batas.hari * HARI) });
+    // Sumber lama ditutup alarm sedetik lagi, bukan ditunggu di sini. Cloudflare baru menjawab setelah 5 detik kalau
+    // HP-nya sudah pergi, dan selama itu rombongan tidak mendengar apa-apa. Kalau menumpuk, baru ditunggu.
+    if (lama) r.sisa.push({ sesi: lama.sesi, mid: lama.mid, coba: 0 });
     await this.#simpan();
+    await this.#jadwal();
     this.kabari('semua');
+    if (r.sisa.length > 4) await this.#buangSisa();
     return this.keadaan(true);
   }
 
+  // Tiap perubahan menulis penyimpanan dan mengabari semua orang, jadi yang terlalu rapat ditolak (false).
   async bisu(nilai) {
+    const kini = this.jam();
+    if (kini - this.bisuLalu < JEDA_BISU) return false;
+    this.bisuLalu = kini;
     const s = this.r?.siaran;
-    if (!s || s.bisu === nilai) return;
-    s.bisu = nilai;
-    await this.#simpan();
-    this.kabari('semua');
+    if (s && s.bisu !== nilai) {
+      s.bisu = nilai;
+      await this.#simpan();
+      this.kabari('semua');
+    }
+    return true;
   }
 
   async akhiri(kunci) {
@@ -120,7 +135,7 @@ export class IntiRuang {
     if (!r) return { galat: 'tidak-ada' };
     const s = r.siaran;
     const masihSama = () => this.r === r && r.siaran === s && !s.tutup;
-    if (!s?.aktif || s.tutup || this.jam() >= s.habis) return { galat: 'belum-siaran' };
+    if (!s || s.tutup || this.jam() >= s.habis) return { galat: 'belum-siaran' };
 
     let p = typeof id === 'string' && Object.hasOwn(r.slot, id) ? r.slot[id] : null;
     const baru = !p;
@@ -153,12 +168,14 @@ export class IntiRuang {
     try {
       if (p.dijawab && !(await this.#pastiTutup(p.sesi, p.mid))) return { galat: 'sfu' };
       if (!masihGiliran()) return { galat: 'berganti' };
-      Object.assign(p, { dijawab: false, siap: false, sesi: '', mid: '' });
+      Object.assign(p, { dijawab: false, siap: false, sesi: '', mid: '', sejak: this.jam() });
       sesi = await this.sfu.sesi();
       tawaran = await this.sfu.langgan(sesi, s.sesi);
     } catch (e) {
       if (baru && r.slot[id] === p) await this.#lepas([id]);
-      return BELUM_ADA_SUARA.includes(e.kode) ? { galat: 'belum-suara' } : this.#gagal(e);
+      if (!BELUM_ADA_SUARA.includes(e.kode)) return this.#gagal(e);
+      if (masihSama()) await this.#tanyaKalauPerlu(s);
+      return { galat: 'belum-suara' };
     }
     if (!masihGiliran()) return { galat: 'berganti' };
     this.giliran.delete(id);
@@ -203,6 +220,10 @@ export class IntiRuang {
   async alarm() {
     const { r } = this;
     if (!r) return;
+    const menit = Math.floor(this.jam() / MENIT);
+    if (menit !== this.menitAlarm) Object.assign(this, { menitAlarm: menit, alarmKe: 0 });
+    this.alarmKe += 1;
+    if (this.alarmKe === ALARM_SEMENIT + 1) console.error('ruang: alarm terlalu sering, dijarangkan');
     const s = r.siaran;
     if (!s && this.jam() >= r.habis) {
       this.r = null;
@@ -210,8 +231,10 @@ export class IntiRuang {
       this.kabari('hapus');
       return;
     }
-    if (s?.tutup) await this.#padamkan();
-    else if (s && this.jam() >= s.habis) await this.#selesai('waktu');
+    if (s?.tutup) {
+      s.tutup += 1;
+      await this.#padamkan();
+    } else if (s && this.jam() >= s.habis) await this.#selesai('waktu');
     else {
       await this.#buangSisa();
       if (s) await this.#periksaPemandu(s);
@@ -244,15 +267,20 @@ export class IntiRuang {
 
   // Sumber suara ditutup lebih dulu. Itu menghentikan suara ke semua pendengar sekaligus.
   async #selesai(sebab) {
-    const s = this.r.siaran;
-    if (!s) return true;
-    if (!s.tutup) {
-      Object.assign(s, { tutup: 1, aktif: false });
-      this.r.akhir = { sebab, jam: this.jam() };
-      await this.#simpan();
-      this.kabari('semua');
+    const { r } = this;
+    const s = r.siaran;
+    const baru = !!s && !s.tutup;
+    // Upaya menyambung yang masih berjalan tidak boleh menghidupkan siaran lagi.
+    this.upaya = '';
+    r.calon = null;
+    if (baru) {
+      s.tutup = 1;
+      r.akhir = { sebab, jam: this.jam() };
     }
-    return this.#padamkan();
+    // Penyimpanan yang menolak, misalnya karena jatah harian habis, tidak boleh menahan suara dipadamkan.
+    await this.#simpan().catch((e) => this.#gagal(e));
+    if (baru) this.kabari('semua');
+    return s ? this.#padamkan() : true;
   }
 
   async #padamkan() {
@@ -261,20 +289,20 @@ export class IntiRuang {
     // Setelah pemandu menyambung ulang, sebagian pendengar masih menempel di sumber lama. Itu juga harus padam.
     const beres = (await Promise.all([this.#pastiTutup(s.sesi, s.mid), this.#buangSisa()])).every(Boolean);
     if (r.siaran !== s) return true;
-    if (!beres && s.tutup < COBA_TUTUP) {
-      s.tutup += 1;
+    if (!beres && s.tutup <= COBA_TUTUP) {
       await this.#simpan();
       await this.#jadwal();
       return false;
     }
     if (!beres) console.error('ruang: penutupan siaran tidak terkonfirmasi, dilepas');
     r.siaran = null;
-    await this.#lepas(Object.keys(r.slot));
+    await this.#lepas(Object.keys(r.slot), beres);
     await this.#jadwal();
     return true;
   }
 
-  async #lepas(daftar) {
+  // Kalau suaranya belum pasti berhenti, sisa pesanannya tidak dikembalikan.
+  async #lepas(daftar, pasti = true) {
     const kini = this.jam();
     const perHari = {};
     for (const id of daftar) {
@@ -282,7 +310,8 @@ export class IntiRuang {
       if (!p) continue;
       delete this.r.slot[id];
       this.giliran.delete(id);
-      if (p.hari) perHari[p.hari] = (perHari[p.hari] || 0) + Math.floor((p.sampai - kini) / 1000);
+      const sisa = Math.floor((p.sampai - kini) / 1000);
+      if (p.hari) perHari[p.hari] = (perHari[p.hari] || 0) + (pasti ? sisa : Math.min(0, sisa));
     }
     await this.#simpan();
     await this.#kembalikan(perHari);
@@ -306,7 +335,15 @@ export class IntiRuang {
     if (!berubah) return;
     s.hilang = hasil === 'hidup' ? 0 : kini;
     await this.#simpan();
+    await this.#jadwal();
     this.kabari('semua');
+  }
+
+  // Alarm hanya memeriksa pemandu tiap 5 menit. Pendengar yang tidak menemukan suaranya tahu lebih cepat.
+  async #tanyaKalauPerlu(s) {
+    if (this.jam() - this.tanyaLalu < 10_000) return;
+    this.tanyaLalu = this.jam();
+    await this.#periksaPemandu(s);
   }
 
   // Ruang penuh bisa ditanya berkali-kali. Pemeriksaan ke Cloudflare cukup sekali tiap 10 detik.
@@ -345,22 +382,18 @@ export class IntiRuang {
     this.kabari('pemandu');
   }
 
-  // Sumber suara yang diganti ditutup alarm sedetik lagi, bukan ditunggu di sini. Cloudflare baru menjawab setelah
-  // 5 detik kalau HP-nya sudah pergi, dan selama itu rombongan tidak mendengar apa-apa. Kalau menumpuk, baru ditunggu.
-  async #sisihkan(sesi, mid) {
-    this.r.sisa.push({ sesi, mid, coba: 0 });
-    if (this.r.sisa.length > 4) await this.#buangSisa();
-    else await this.#simpan();
-    await this.#jadwal();
-  }
-
   // Sumber suara lama, misalnya setelah pemandu menyambung ulang atau pindah HP.
   async #buangSisa() {
     const { r } = this;
-    for (const x of r.sisa.slice(0, 4)) {
+    if (!r.sisa.length) return true;
+    await beberapa(r.sisa.slice(0, 4), 4, async (x) => {
       x.coba += 1;
-      if ((await this.#pastiTutup(x.sesi, x.mid)) || x.coba >= COBA_TUTUP) r.sisa = r.sisa.filter((y) => y !== x);
-    }
+      if (!(await this.#pastiTutup(x.sesi, x.mid))) {
+        if (x.coba <= COBA_TUTUP) return;
+        console.error('ruang: sumber lama tidak terkonfirmasi padam, dilepas');
+      }
+      r.sisa = r.sisa.filter((y) => y !== x);
+    });
     await this.#simpan();
     return !r.sisa.length;
   }
@@ -371,8 +404,10 @@ export class IntiRuang {
     const kini = this.jam();
     const s = r.siaran;
     let kapan = r.habis;
-    if (s?.tutup || r.sisa.length) kapan = kini + Math.min(MENIT, 5_000 * (s?.tutup || r.sisa[0].coba));
-    else if (s) kapan = Math.min(s.habis, kini + CEK_TIAP);
-    await this.simpanan.alarm(Math.max(kapan, kini + 1_000));
+    if (s) kapan = s.tutup ? kini + jedaTutup(s.tutup) : Math.min(s.habis, kini + CEK_TIAP);
+    if (r.sisa.length) kapan = Math.min(kapan, kini + jedaTutup(Math.min(...r.sisa.map((x) => x.coba))));
+    // Pemutus arus: alarm yang terpanggil terlalu sering berarti ada putaran yang salah, jadi dipaksa berjarak.
+    const jarak = this.alarmKe > ALARM_SEMENIT ? CEK_TIAP : 1_000;
+    await this.simpanan.alarm(Math.max(kapan, kini + jarak));
   }
 }

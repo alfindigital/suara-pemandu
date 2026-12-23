@@ -62,7 +62,7 @@ function kerjakan(ruang, aksi, isi, kunci) {
     const tawaran = periksaTawaran(isi.sdp);
     return tawaran ? ruang.siarkan(kunci, tawaran.sdp, tawaran.mid) : { galat: 'sdp' };
   }
-  if (aksi === 'siap') return ruang.siap(kunci, isi.nomor);
+  if (aksi === 'siap') return ruang.siap(kunci, isi.nomor, isi.bisu === true);
   if (aksi === 'selesai') return ruang.akhiri(kunci);
   if (aksi === 'dengar') return ruang.dengar(isi.slot);
   if (aksi === 'jawab') return jawabanBenar(isi.sdp) ? ruang.jawab(isi.slot, isi.sdp) : { galat: 'sdp' };
@@ -96,7 +96,9 @@ async function api(request, env, jalur) {
     hasil = await dariNama(env.RUANG, kode).keadaan();
   } else if (kode && method === 'GET' && aksi === 'ws') {
     if (request.headers.get('Upgrade') !== 'websocket') return kirim({ galat: 'isian' });
-    return dariNama(env.RUANG, kode).fetch(request);
+    const jawab = await dariNama(env.RUANG, kode).fetch(request);
+    if (jawab.status === 404) await laju(env, request, 40);
+    return jawab;
   } else if (kode && method === 'POST' && aksi && aksi !== 'ws') {
     const isi = await bacaIsi(request);
     const kunci = /^Bearer ([\w-]{10,100})$/.exec(request.headers.get('Authorization') || '')?.[1];
@@ -127,6 +129,7 @@ const simpananDo = (ctx, nama) => ({
   simpan: (isi) => ctx.storage.put(nama, isi),
   hapus: async () => { await ctx.storage.deleteAlarm(); await ctx.storage.deleteAll(); },
   alarm: (kapan) => ctx.storage.setAlarm(kapan),
+  adaAlarm: async () => (await ctx.storage.getAlarm()) !== null,
 });
 
 export class Kuota extends DurableObject {
@@ -160,7 +163,7 @@ export class Ruang extends DurableObject {
   buat(isi) { return this.inti.buat(isi); }
   keadaan() { return this.inti.keadaan(); }
   siarkan(kunci, sdp, mid) { return this.inti.siarkan(kunci, sdp, mid); }
-  siap(kunci, nomor) { return this.inti.siap(kunci, nomor); }
+  siap(kunci, nomor, bisu) { return this.inti.siap(kunci, nomor, bisu); }
   akhiri(kunci) { return this.inti.akhiri(kunci); }
   dengar(slot) { return this.inti.dengar(slot); }
   jawab(slot, sdp) { return this.inti.jawab(slot, sdp); }
@@ -171,7 +174,7 @@ export class Ruang extends DurableObject {
       await this.inti.alarm();
     } catch (e) {
       console.error(`alarm: ${e.message}`);
-      await this.ctx.storage.setAlarm(Date.now() + 60_000);
+      await this.ctx.storage.setAlarm(Date.now() + 300_000);
     }
   }
 
@@ -193,11 +196,12 @@ export class Ruang extends DurableObject {
     } catch {
       // Ditangani di bawah: pesan yang tidak dikenal menutup sambungan.
     }
-    if (typeof isi?.kunci === 'string' && (await this.inti.cocok(isi.kunci))) {
+    const pemandu = !!ws.deserializeAttachment()?.pemandu;
+    if (!pemandu && typeof isi?.kunci === 'string' && (await this.inti.cocok(isi.kunci))) {
       ws.serializeAttachment({ pemandu: true });
       ws.send(JSON.stringify(this.inti.keadaan(true)));
-    } else if (typeof isi?.bisu === 'boolean' && ws.deserializeAttachment()?.pemandu) {
-      await this.inti.bisu(isi.bisu);
+    } else if (pemandu && typeof isi?.bisu === 'boolean') {
+      if (!(await this.inti.bisu(isi.bisu))) ws.close(1013, 'terlalu cepat');
     } else {
       ws.close(1008, 'pesan tidak dikenal');
     }

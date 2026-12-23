@@ -3,7 +3,7 @@ const MAKS = 20_000;
 
 function urai(sdp) {
   if (typeof sdp !== 'string' || sdp.length > MAKS || !sdp.startsWith('v=0')) return null;
-  const baris = sdp.split(/\r?\n/).filter(Boolean);
+  const baris = sdp.split(/[\r\n]+/).filter(Boolean);
   const media = baris.filter((b) => b.startsWith('m='));
   if (media.length !== 1 || !/^m=audio [1-9]\d* [A-Z/]+( \d+)+$/.test(media[0])) return null;
   const opus = baris.map((b) => /^a=rtpmap:(\d+) opus\/48000(?:\/2)?$/i.exec(b)?.[1]).filter(Boolean);
@@ -29,7 +29,7 @@ const HEMAT = { maxaveragebitrate: '24000', stereo: '0', 'sprop-stereo': '0', us
 // Browser pemandu mengikuti jawaban ini: 24 kbps, satu kanal, satu paket tiap 60 ms.
 // usedtx=0 menjaga paket tetap mengalir saat pemandu diam. Cloudflare membuang jalur yang kosong 30 detik.
 export function hemat(sdp) {
-  const baris = sdp.split(/\r?\n/).filter(Boolean);
+  const baris = sdp.split(/[\r\n]+/).filter(Boolean);
   const opus = baris.map((b) => /^a=rtpmap:(\d+) opus\/48000/i.exec(b)?.[1]).filter(Boolean);
   const hasil = [];
   for (const b of baris) {

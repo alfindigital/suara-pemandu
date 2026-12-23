@@ -95,8 +95,9 @@ input {
 input.angka6 { font-family: var(--rambu); font-size: 1.5rem; letter-spacing: 0.12em; }
 .galat { background: var(--ink); color: var(--bg); padding: 12px 14px; border-radius: 6px; }
 
-/* Payung: gambar dan tulisan ditumpuk di satu kotak grid. */
-.payung { display: grid; place-items: center; width: min(58vw, 236px); margin: 10px auto; }
+/* Payung: gambar dan tulisan ditumpuk di satu kotak grid.
+   Ikut membesar saat huruf HP dibesarkan, supaya katanya tetap di dalam lingkaran. */
+.payung { display: grid; place-items: center; width: clamp(min(58vw, 236px), 13rem, 100%); margin: 10px auto; }
 .payung > * { grid-area: 1 / 1; }
 .payung svg { width: 100%; height: auto; display: block; }
 .payung path { fill: var(--panel); stroke: var(--bg); stroke-width: 3; transition: fill 0.12s linear; }
@@ -109,15 +110,15 @@ input.angka6 { font-family: var(--rambu); font-size: 1.5rem; letter-spacing: 0.1
 .payung [data-bidang="6"] path:nth-of-type(-n + 6),
 .payung [data-bidang="7"] path:nth-of-type(-n + 7),
 .payung [data-bidang="8"] path { fill: var(--payung); }
-.tengah { width: 44%; text-align: center; }
-.kata { font-size: 1.25rem; }
+.tengah { display: grid; justify-items: center; width: 44%; }
+.kata { font-size: min(1.25rem, 9vw); white-space: nowrap; }
 .detik { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.9375rem; }
 
 .status { padding: 4px 0; margin: 12px 0 16px; }
 .status p { margin-top: 4px; }
 .status.masalah { background: var(--ink); color: var(--bg); padding: 14px 16px; border-radius: 6px; }
 
-.tumpuk { display: grid; gap: 12px; }
+.tumpuk { display: grid; gap: 12px; align-content: start; }
 .laporan { border-left: 6px solid var(--payung); padding: 4px 0 4px 14px; margin-top: 20px; }
 
 details { border-top: 1px solid var(--halus); margin-top: 20px; }

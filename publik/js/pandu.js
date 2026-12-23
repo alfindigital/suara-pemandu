@@ -7,6 +7,7 @@ import { bisaRtc, galat, terbitkan, tungguPulih, ukur } from './rtc.js';
 
 const MIK_LAMA_HILANG = 20_000; // Cloudflare melepas suara yang 30 detik tanpa paket, jadi disiarkan ulang sebelum itu
 const TANPA_BUNYI = 20_000;
+const COBA_MULAI = 5; // siaran pertama yang gagal sebanyak ini berhenti mencoba, mikrofonnya dilepas
 
 const alamat = bacaPandu(location.hash);
 const kode = alamat?.kode || '';
@@ -34,6 +35,7 @@ let bedaJam = 0;
 let layarNyala = null;
 let mati = null; // { sejak, rekaman } selama layar terkunci
 let lalu = {};
+let bisuDikirim = { nilai: false, saat: 0 };
 
 function gambar() {
   const l = layarPandu(s);
@@ -56,7 +58,7 @@ function gambar() {
   tampil($('akhiri'), bisaAkhiri && !s.yakin);
   tampil($('yakin'), bisaAkhiri && s.yakin);
   tampil($('batal'), l.tombol === 'batal');
-  tampil($('baru'), s.alasan === 'tidak-ada' || s.alasan === 'kunci');
+  tampil($('baru'), s.alasan === 'tidak-ada');
   tampil($('keDengar'), s.alasan === 'kunci');
   tampil($('samping'), !!s.ruang && s.alasan !== 'tidak-ada' && s.alasan !== 'kunci');
   if (s.tahap !== 'siar') $('ukur').dataset.bidang = 0;
@@ -149,8 +151,13 @@ async function siarkan(batal) {
     });
     if (!batal()) await adaPaket(baru.pc);
     if (batal()) throw galat('batal');
-    const d = await api(`/ruang/${kode}/siap`, { nomor: baru.nomor }, kunci);
-    if (batal()) throw galat('batal');
+    const d = await api(`/ruang/${kode}/siap`, { nomor: baru.nomor, bisu: s.bisu }, kunci);
+    if (batal()) {
+      // Batalkan ditekan tepat saat server mengiyakan. Siaran yang terlanjur tercatat diakhiri.
+      // Kalau berhentinya karena alasan lain, misalnya pindah HP, siaran yang jalan bukan milik HP ini.
+      if (!d.galat && s.tahap === 'diam' && !s.alasan) api(`/ruang/${kode}/selesai`, {}, kunci);
+      throw galat('batal');
+    }
     if (d.galat) throw galat(d.galat);
     pc = baru.pc;
     lalu = { paket: 0, bunyi: Date.now(), energi: 0, durasi: 0 };
@@ -197,7 +204,7 @@ async function sambung(lanjutan) {
         gambar();
         return;
       }
-      if (['tidak-ada', 'kunci', 'belum-dipasang'].includes(hasil)) {
+      if (['tidak-ada', 'kunci', 'belum-dipasang'].includes(hasil) || (!lanjutan && ke >= COBA_MULAI)) {
         berhenti(hasil);
         return;
       }
@@ -265,17 +272,26 @@ function terima(d) {
   bedaJam = d.jam - Date.now();
   const h = d.siaran;
   if (s.tahap === 'siar' || s.tahap === 'ulang') {
-    if (h?.aktif && !nomorKu.has(h.nomor)) {
-      berhenti('pindah');
-      return;
-    }
     if (!h) {
       berhenti(d.akhir?.sebab || 'putus');
       return;
     }
-    if (s.tahap === 'siar' && 'pendengar' in d && h.bisu !== s.bisu) kabel.kirim({ bisu: s.bisu });
+    if (!nomorKu.has(h.nomor)) {
+      berhenti('pindah');
+      return;
+    }
   }
   gambar();
+}
+
+// Mikrofonnya sendiri dimatikan di HP ini saat tombol ditekan. Server hanya dikabari supaya layar rombongan benar.
+// Server memutus sambungan yang mengirim terlalu rapat, jadi jaraknya dijaga dan sisanya disusulkan pantau().
+function samakanBisu() {
+  const h = s.ruang?.siaran;
+  if (s.tahap !== 'siar' || !h || h.bisu === s.bisu) return;
+  const jarak = bisuDikirim.nilai === s.bisu ? 5_000 : 1_000; // yang sama baru diulang kalau 5 detik tidak dijawab
+  if (Date.now() - bisuDikirim.saat < jarak) return;
+  if (kabel.kirim({ bisu: s.bisu })) bisuDikirim = { nilai: s.bisu, saat: Date.now() };
 }
 
 // Kabar dari server berarti internetnya sudah kembali, jadi tidak perlu menunggu giliran mencoba berikutnya.
@@ -342,6 +358,7 @@ async function pantau() {
     const tamat = status === 'failed' || status === 'closed';
     if (pc === ini && (tamat || kini - lalu.sambung > HILANG || kini - lalu.saat > SENYAP)) sambung(true);
   }
+  samakanBisu();
   gambar();
   sibuk = false;
 }
@@ -377,7 +394,7 @@ $('batal').addEventListener('click', () => berhenti(''));
 $('bisu').addEventListener('click', () => {
   s.bisu = !s.bisu;
   if (mik) trekKu().enabled = !s.bisu;
-  kabel.kirim({ bisu: s.bisu });
+  samakanBisu();
   gambar();
 });
 $('akhiri').addEventListener('click', () => { s.yakin = true; gambar(); $('tidak').focus(); });

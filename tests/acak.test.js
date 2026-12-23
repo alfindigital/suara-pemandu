@@ -41,7 +41,7 @@ async function jalankan(benih, langkah, intip = () => {}) {
   const jalan = new Set();
   const mulai = (p) => { jalan.add(p); p.finally(() => jalan.delete(p)); };
 
-  const siaran = async () => { const h = await ruang.siarkan(KUNCI, 't', '0'); if (!h.galat) await ruang.siap(KUNCI, h.nomor); };
+  const siaran = async () => { const h = await ruang.siarkan(KUNCI, 't', '0'); if (!h.galat && acak() < 0.85) await ruang.siap(KUNCI, h.nomor); };
   const masuk = async (id) => {
     const h = await ruang.dengar(id);
     if (h.galat) return;

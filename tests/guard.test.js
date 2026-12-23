@@ -26,7 +26,7 @@ test('kebijakan keamanan halaman ketat dan persis', () => {
 });
 
 test('tidak ada alamat luar selain yang perlu', () => {
-  const boleh = { 'publik/index.html': [SUMBER], 'server/sfu.js': ['https://rtc.live.cloudflare.com/v1'] };
+  const boleh = { 'publik/index.html': [SUMBER, SUMBER], 'server/sfu.js': ['https://rtc.live.cloudflare.com/v1'] };
   for (const f of [...js, ...server, ...html, 'publik/css/gaya.css']) {
     const ada = (baca(f).match(/(?:https?|wss?):\/\/[^\s'"`)<$\\]+/g) || []);
     assert.deepEqual(ada, boleh[f] || [], f);
@@ -62,14 +62,13 @@ test('tidak ada dependensi, dan rahasia tidak ikut di pengaturan', () => {
   for (const baris of baca('.dev.vars.example').trim().split('\n')) assert.match(baris, /^[A-Z_]+=isi-[a-z-]+$/);
 });
 
-test('pemasang mulai tertutup, demo tetap kecil', () => {
+test('pemasang baru dan demo mulai tertutup, dan jatah demo kecil', () => {
   const vars = (f) => JSON.parse(baca(f).replace(/^\s*\/\/.*$/gm, '')).vars;
-  assert.equal(vars('wrangler.jsonc').BUKA_UNTUK_UMUM, 'tidak');
+  // Cloudflare menagih data yang keluar dan belum punya batas biaya untuk Realtime. Jatah di sini menghitung jam saja.
+  // Jadi yang menjaga tagihan adalah sandi: hanya orang yang dipercaya yang bisa mengirim suara.
+  for (const f of ['wrangler.jsonc', 'wrangler.demo.jsonc']) assert.equal(vars(f).BUKA_UNTUK_UMUM, 'tidak', f);
   const demo = vars('wrangler.demo.jsonc');
-  assert.equal(demo.BUKA_UNTUK_UMUM, 'ya');
-  // 10 Mbps selama 220 jam = 990 GB, masih di dalam 1.000 GB gratis walau ada yang sengaja mengirim suara sangat besar.
-  assert.ok(Number(demo.BATAS_JAM_DENGAR) * 4.5 <= 1000, 'jatah demo bisa menimbulkan tagihan');
-  assert.ok(Number(demo.BATAS_PENDENGAR) <= 10 && Number(demo.BATAS_MENIT) <= 90);
+  assert.ok(Number(demo.BATAS_PENDENGAR) <= 10 && Number(demo.BATAS_MENIT) <= 90 && Number(demo.BATAS_JAM_DENGAR) <= 220);
 });
 
 const impor = (isi) => [...isi.matchAll(/^import\s*\{([^}]*)\}\s*from\s*'(\.\.?\/[^']+)';/gm)].map((m) => [m[1].split(',').map((x) => x.trim()).filter(Boolean), m[2]]);

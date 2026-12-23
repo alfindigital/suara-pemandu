@@ -36,7 +36,7 @@ const periksa = (d) => {
   return d;
 };
 
-// Pemandu. `kirim(sdp)` mengantar tawaran ke server dan mengembalikan { sdp, nomor, habis }.
+// Pemandu. `kirim(sdp)` mengantar tawaran ke server dan mengembalikan { sdp, nomor }.
 export const terbitkan = (trek, kirim) => dengan(async (pc) => {
   pc.addTransceiver(trek, { direction: 'sendonly' });
   await pc.setLocalDescription(await pc.createOffer());

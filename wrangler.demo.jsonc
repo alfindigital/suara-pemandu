@@ -1,4 +1,4 @@
-// Demo umum di suara-pemandu.toolsbisnis.tech. Batasnya kecil supaya tidak keluar dari jatah gratis Cloudflare.
+// Demo di suara-pemandu.toolsbisnis.tech. Membuat ruang perlu sandi pemandu, karena Cloudflare belum punya batas biaya untuk Realtime.
 {
   "name": "suara-pemandu",
   "main": "server/index.js",
@@ -21,7 +21,7 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Ruang", "Kuota"] }],
   "ratelimits": [{ "name": "LAJU", "namespace_id": "8302", "simple": { "limit": 600, "period": 60 } }],
   "vars": {
-    "BUKA_UNTUK_UMUM": "ya",
+    "BUKA_UNTUK_UMUM": "tidak",
     "BATAS_PENDENGAR": "10",
     "BATAS_MENIT": "90",
     "BATAS_JAM_DENGAR": "220",

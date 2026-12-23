@@ -1,4 +1,13 @@
+import { after } from 'node:test';
+import assert from 'node:assert/strict';
 import { GalatSfu } from '../server/sfu.js';
+
+// Server mencatat setiap galat yang ditangkapnya. Gangguan Cloudflare tiruan memang disengaja, jadi disaring.
+// Catatan lain harus diambil oleh tes yang mengharapkannya. Kalau tidak, salah ketik di server lolos sebagai gangguan.
+const catatan = [];
+console.error = (teks) => { if (!teks.endsWith(' 503 temporarily_unavailable_error')) catatan.push(teks); };
+export const ambilCatatan = () => catatan.splice(0);
+after(() => assert.deepEqual(catatan, [], 'server mencatat galat yang tidak diduga'));
 
 export const simpananMap = () => {
   let isi;
@@ -8,6 +17,7 @@ export const simpananMap = () => {
     simpan: async (x) => { isi = structuredClone(x); },
     hapus: async () => { isi = undefined; s.kapan = null; s.dihapus = true; },
     alarm: async (t) => { s.kapan = t; },
+    adaAlarm: async () => s.kapan !== null,
   };
   return s;
 };

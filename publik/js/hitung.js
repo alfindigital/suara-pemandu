@@ -42,6 +42,22 @@ export function jamDinding(ms) {
 // Jeda sebelum mencoba lagi: 1, 2, 4, 8, lalu 15 detik. Diacak sedikit supaya satu rombongan tidak menyerbu bersamaan.
 export const jeda = (ke, acak = Math.random) => Math.min(15_000, 1_000 * 2 ** (ke - 1)) * (0.8 + 0.4 * acak());
 
+// Kabar ruang yang gagal 40 kali berturut-turut (sekitar 10 menit) cukup dicoba tiap 5 menit, supaya halaman yang
+// terlupa tidak menghabiskan jatah harian server. Layar yang menyala atau internet yang kembali mencoba saat itu juga.
+export const jedaKabar = (ke, acak) => (ke > 40 ? 300_000 : jeda(ke, acak));
+
+// Benar kalau sudah 60 menit tanpa siaran. Siaran yang masih ada mengembalikan hitungan ke nol, juga saat pemandunya
+// terputus. Waktu HP tertidur tidak dihitung, supaya begitu bangun halaman masih sempat mendengar kabar terbaru.
+export function penunggu() {
+  let lewat = 0;
+  let tik = 0;
+  return (adaSiaran, kini) => {
+    lewat = adaSiaran ? 0 : lewat + Math.min(kini - tik, 65_000);
+    tik = kini;
+    return lewat > BATAS_TUNGGU;
+  };
+}
+
 // Keras suara menjadi 0 sampai 8 bidang payung. Satu bidang 5 dB, mulai dari bisikan (-54 dB).
 export function bidang(energi, durasi) {
   if (!(energi > 0) || !(durasi > 0)) return 0;
@@ -74,6 +90,7 @@ export function laporanLayar(mati, lewat, siapa = 'Suara') {
   };
 }
 
+const UDP_DITAHAN = 'Jaringan ini mungkin menahan panggilan suara. Kalau memakai Wi-Fi, pindah ke data seluler.';
 const GALAT = {
   nama: 'Isi nama rombongan dulu.',
   sandi: 'Sandi pemandu salah.',
@@ -81,11 +98,11 @@ const GALAT = {
   'belum-dipasang': 'Situs ini belum disetel. Pemilik situs perlu mengisi REALTIME_APP_ID dan REALTIME_APP_SECRET.',
   laju: 'Terlalu banyak percobaan dari jaringan ini. Tunggu satu menit, lalu coba lagi.',
   jaringan: 'Tidak tersambung ke server. Cek internet HP ini, lalu coba lagi.',
+  'tidak-tersambung': UDP_DITAHAN,
 };
 export const kalimatGalat = (galat, pesan) => (galat === 'pengaturan' && pesan ? `Pengaturan server salah: ${pesan}.` : GALAT[galat] || 'Server sedang bermasalah. Coba lagi sebentar.');
 
 const layar = (kata, judul, rinci, tombol, masalah = false) => ({ kata, judul, rinci, tombol, masalah });
-const UDP_DITAHAN = 'Jaringan ini mungkin menahan panggilan suara. Kalau memakai Wi-Fi, pindah ke data seluler.';
 
 // Yang dilihat pendengar. Setiap keadaan punya kata, judul, dan langkah berikutnya.
 export function layarDengar({ ruang, ingin, tahap, pernah, galat, tertahan, sepi, bosan }) {
@@ -99,15 +116,15 @@ export function layarDengar({ ruang, ingin, tahap, pernah, galat, tertahan, sepi
   }
   const s = ruang.siaran;
   if (!ingin) {
-    if (bosan) return layar('Berhenti', 'Berhenti menunggu', 'Sudah 60 menit tanpa siaran. Tekan Dengarkan untuk menunggu lagi.', 'dengar');
     if (galat === 'kuota') return layar('Habis', 'Jatah mendengar situs ini habis', 'Kabari pemandu. Pemilik situs perlu menambah jatahnya.', 'dengar', true);
-    if (s?.aktif) return layar('Siaran', 'Pemandu sedang siaran', 'Pakai earphone, lalu tekan Dengarkan.', 'dengar');
+    if (s) return layar('Siaran', 'Pemandu sedang siaran', 'Pakai earphone, lalu tekan Dengarkan.', 'dengar');
+    if (bosan) return layar('Berhenti', 'Berhenti menunggu', 'Sudah 60 menit tanpa siaran. Tekan Dengarkan untuk menunggu lagi.', 'dengar');
     if (ruang.akhir) return layar('Selesai', 'Siaran sudah selesai', `Berakhir pukul ${jamDinding(ruang.akhir.jam)}. Tekan Dengarkan kalau pemandu akan mulai lagi.`, 'dengar');
     return layar('Belum', 'Pemandu belum mulai', 'Tekan Dengarkan dari sekarang. Suara masuk sendiri begitu pemandu bicara.', 'dengar');
   }
   if (tertahan) return layar('Tertahan', 'Suara tertahan di HP ini', 'Biasanya karena telepon masuk atau aplikasi lain. Tekan Bunyikan lagi.', 'bunyikan', true);
   if (s?.putus) return layar('Tunggu', 'Suara pemandu terputus', 'Pemandu sedang menyambung lagi. Tunggu saja, tidak perlu menekan apa pun.', 'berhenti', true);
-  if (tahap === 'dengar' && s?.aktif) {
+  if (tahap === 'dengar' && s) {
     // Beberapa detik pertama belum ketahuan pihak mana yang putus, jadi tidak ditebak.
     if (sepi) return layar('Tunggu', 'Suara terputus', 'Bisa dari sinyal pemandu atau sinyal HP ini. Suara masuk lagi sendiri.', 'berhenti', true);
     if (s.bisu) return layar('Jeda', 'Pemandu mematikan mikrofon sebentar', 'Suara masuk lagi begitu mikrofonnya dibuka.', 'berhenti');
@@ -117,12 +134,12 @@ export function layarDengar({ ruang, ingin, tahap, pernah, galat, tertahan, sepi
   if (galat === 'penuh') return layar('Penuh', 'Ruang ini penuh', `Batasnya ${ruang.batas.pendengar} pendengar. Halaman ini mencoba lagi sendiri tiap 20 detik.`, 'berhenti', true);
   if (galat === 'tidak-tersambung') return layar('Gagal', 'Belum tersambung', UDP_DITAHAN, 'berhenti', true);
   if (galat === 'laju') return layar('Tunggu', 'Terlalu banyak yang masuk bersamaan', 'Halaman ini mencoba lagi sendiri sebentar lagi.', 'berhenti', true);
-  if (s?.aktif) {
+  if (s) {
     return pernah
       ? layar('Sambung', 'Menyambung lagi', 'Tunggu saja, tidak perlu menekan apa pun.', 'berhenti', true)
       : layar('Sambung', 'Menyambungkan suara', 'Biasanya beberapa detik.', 'berhenti');
   }
-  if (!s && ruang.akhir) return layar('Selesai', 'Siaran selesai', 'Kalau pemandu mulai lagi dalam 60 menit, suara masuk sendiri selama halaman ini terbuka.', 'berhenti');
+  if (ruang.akhir) return layar('Selesai', 'Siaran selesai', 'Kalau pemandu mulai lagi dalam 60 menit, suara masuk sendiri selama halaman ini terbuka.', 'berhenti');
   return layar('Tunggu', 'Menunggu pemandu', 'Suara masuk sendiri begitu pemandu mulai. Jangan tutup halaman ini.', 'berhenti');
 }
 
@@ -130,7 +147,7 @@ const BERHENTI = {
   pemandu: ['Selesai', 'Siaran selesai', 'Mikrofon sudah mati. Kamu bisa mulai lagi kapan saja.'],
   putus: ['Berhenti', 'Siaran dihentikan', 'HP ini terputus lebih dari 5 menit. Tekan Mulai siaran untuk bicara lagi.'],
   pindah: ['Pindah', 'Siaran dilanjutkan dari HP lain', 'Mikrofon HP ini sudah mati.'],
-  'belum-dikabari': ['Berhenti', 'Mikrofon sudah mati', 'Server belum bisa dikabari. Pendengar melihat siaran selesai dalam beberapa menit.'],
+  'belum-dikabari': ['Berhenti', 'Mikrofon sudah mati', 'Server belum bisa dikabari. Pendengar melihat siaran selesai dalam sekitar 10 menit.'],
 };
 const GAGAL_MIK = {
   'izin-ditolak': ['Mikrofon belum diizinkan', 'Ketuk ikon di sebelah alamat situs, buka Izin, izinkan Mikrofon, lalu coba lagi.'],
@@ -165,6 +182,6 @@ export function layarPandu({ ruang, tahap, putus, alasan, bisu, mik, gagal }) {
   if (BERHENTI[alasan]) return layar(...BERHENTI[alasan], 'mulai');
   if (GAGAL_MIK[alasan]) return layar('Gagal', ...GAGAL_MIK[alasan], alasan === 'tanpa-rtc' ? '' : 'mulai', true);
   if (alasan) return layar('Gagal', 'Siaran tidak bisa dimulai', kalimatGalat(alasan), 'mulai', true);
-  if (ruang?.siaran?.aktif) return layar('Jalan', 'Siaran masih berjalan', 'Tekan Lanjutkan siaran untuk bicara dari HP ini.', 'lanjut');
+  if (ruang.siaran) return layar('Jalan', 'Siaran masih berjalan', 'Tekan Lanjutkan siaran untuk bicara dari HP ini.', 'lanjut');
   return layar('Siap', 'Siap siaran', 'Browser akan meminta izin mikrofon. Biarkan layar HP ini menyala selama siaran.', 'mulai');
 }

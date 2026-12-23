@@ -18,6 +18,7 @@ test('video, jalur kedua, dan jalur kosong ditolak', () => {
   assert.equal(periksaTawaran(TAWARAN + video), null);
   assert.equal(periksaTawaran(TAWARAN + video.replace('video', 'audio').replace('VP8/90000', 'opus/48000/2')), null);
   assert.equal(periksaTawaran(TAWARAN + video.replace('\r\n', '\n')), null);
+  assert.equal(periksaTawaran(ganti('a=sendonly', `a=x:1\r${video}a=sendonly`)), null, 'jalur kedua di balik CR tunggal');
   assert.equal(periksaTawaran(TAWARAN.replace('m=audio 9', 'm=video 9')), null);
   assert.equal(periksaTawaran(TAWARAN.replace('m=audio 9', 'm=audio 0')), null);
   assert.equal(periksaTawaran(`${TAWARAN}m=application 9 UDP/DTLS/SCTP webrtc-datachannel\r\n`), null);
