@@ -58,6 +58,12 @@ export function penunggu() {
   };
 }
 
+// Siaran tidak pernah melewati batas waktunya. Tanpa internet kabar berakhirnya tidak sampai, jadi halaman mencatatnya sendiri.
+export function akhiriYangLewat(ruang, kini) {
+  const h = ruang.siaran;
+  return h && kini >= h.habis ? { ...ruang, siaran: null, akhir: { sebab: 'waktu', jam: h.habis } } : ruang;
+}
+
 // Keras suara menjadi 0 sampai 8 bidang payung. Satu bidang 5 dB, mulai dari bisikan (-54 dB).
 export function bidang(energi, durasi) {
   if (!(energi > 0) || !(durasi > 0)) return 0;

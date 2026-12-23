@@ -95,9 +95,9 @@ export class IntiRuang {
     const { calon, siaran: lama } = r;
     if (!calon || calon.nomor !== nomor) return { galat: 'berganti' };
     const kini = this.jam();
-    const { mulai, habis } = lama ?? { mulai: kini, habis: kini + this.batas.menit * MENIT };
+    const { mulai, habis, ragu } = lama ?? { mulai: kini, habis: kini + this.batas.menit * MENIT, ragu: false };
     this.upaya = ''; // HP lain yang sedang menyambung harus bertanya dulu, tidak langsung merebut
-    r.siaran = { ...calon, mulai, habis, bisu, hilang: 0, tutup: 0 };
+    r.siaran = { ...calon, mulai, habis, ragu, bisu, hilang: 0, tutup: 0 };
     Object.assign(r, { calon: null, akhir: null, habis: Math.max(r.habis, kini + this.batas.hari * HARI) });
     // Sumber lama ditutup alarm sedetik lagi, bukan ditunggu di sini. Cloudflare baru menjawab setelah 5 detik kalau
     // HP-nya sudah pergi, dan selama itu rombongan tidak mendengar apa-apa. Kalau menumpuk, baru ditunggu.
@@ -231,6 +231,8 @@ export class IntiRuang {
       this.kabari('hapus');
       return;
     }
+    // Hanya alarm yang menghitung percobaan. Tombol yang ditekan berulang kali tidak boleh menghabiskannya.
+    for (const x of r.sisa.slice(0, 4)) x.coba += 1;
     if (s?.tutup) {
       s.tutup += 1;
       await this.#padamkan();
@@ -296,7 +298,7 @@ export class IntiRuang {
     }
     if (!beres) console.error('ruang: penutupan siaran tidak terkonfirmasi, dilepas');
     r.siaran = null;
-    await this.#lepas(Object.keys(r.slot), beres);
+    await this.#lepas(Object.keys(r.slot), beres && !s.ragu);
     await this.#jadwal();
     return true;
   }
@@ -387,10 +389,11 @@ export class IntiRuang {
     const { r } = this;
     if (!r.sisa.length) return true;
     await beberapa(r.sisa.slice(0, 4), 4, async (x) => {
-      x.coba += 1;
       if (!(await this.#pastiTutup(x.sesi, x.mid))) {
         if (x.coba <= COBA_TUTUP) return;
         console.error('ruang: sumber lama tidak terkonfirmasi padam, dilepas');
+        // Sebagian pendengar mungkin masih mendengarnya, jadi sisa pesanan siaran ini tidak dikembalikan ke jatah.
+        if (r.siaran) r.siaran.ragu = true;
       }
       r.sisa = r.sisa.filter((y) => y !== x);
     });

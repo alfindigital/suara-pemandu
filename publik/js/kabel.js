@@ -21,7 +21,11 @@ export function sambungKabar(kode, { kunci, saat }) {
     if (d.galat === 'tidak-ada' || d.galat === 'kunci') tutup();
     saat(d);
   };
-  const tanya = async () => lapor(await api(`/ruang/${kode}`));
+  const tanya = async () => {
+    const d = await api(`/ruang/${kode}`);
+    lapor(d);
+    return !d.galat;
+  };
 
   function buang() {
     clearTimeout(jaga);
@@ -35,7 +39,11 @@ export function sambungKabar(kode, { kunci, saat }) {
     if (tamat) return;
     gagal += 1;
     clearTimeout(nanti);
-    nanti = setTimeout(async () => { await tanya(); buka(); }, jedaKabar(gagal));
+    nanti = setTimeout(async () => {
+      // Dijawab berarti hanya WebSocket yang ditahan, dan pertanyaan ini satu-satunya kabar. Jedanya tetap 15 detik.
+      if (await tanya()) gagal = Math.min(gagal, 5);
+      buka();
+    }, jedaKabar(gagal));
   }
 
   // Menunggu tanda hidup. Sambungan yang diam dianggap mati, karena HP sering tidak memberi tahu.

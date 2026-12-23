@@ -7,19 +7,19 @@ const MENIT = 60_000;
 const UMUM = { nama: 'Bus 2', jam: 1, siaran: null };
 const tenang = () => new Promise((r) => { setImmediate(r); });
 
-async function siapkan(uji, { kunci, mati = false } = {}) {
+async function siapkan(uji, { kunci, mati = false, tanpaWs = mati } = {}) {
   uji.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
-  const t = { sambungan: [], kabar: [] };
+  const t = { sambungan: [], kabar: [], tanya: [], mati };
   Object.assign(globalThis, {
     location: { origin: 'https://contoh.id' },
     document: Object.assign(new EventTarget(), { hidden: false }),
     addEventListener() {},
-    fetch: async () => { if (mati) throw new Error('putus'); return { json: async () => UMUM }; },
+    fetch: async () => { t.tanya.push(Date.now()); if (t.mati) throw new Error('putus'); return { json: async () => UMUM }; },
     WebSocket: class {
       constructor(alamat) {
         Object.assign(this, { alamat, readyState: 0, dikirim: [] });
         t.sambungan.push(this);
-        if (mati) setImmediate(() => this.onclose({ code: 1006 }));
+        if (tanpaWs) setImmediate(() => this.onclose({ code: 1006 }));
       }
       send(x) { this.dikirim.push(x); }
       close() { this.readyState = 3; }
@@ -99,6 +99,21 @@ test('selama suara tidak masuk, server ditanya paling cepat tiap 3 detik, dan sa
   await detik(10, false);
   assert.equal(t.sambungan.length, 2, 'sambungan yang diam diganti');
   t.sambungan[1].putus(4404);
+});
+
+test('WebSocket ditahan jaringan tetapi HTTP sehat: ruang tetap ditanya tiap belasan detik, tidak pernah dijarangkan', async (uji) => {
+  const t = await siapkan(uji, { tanpaWs: true });
+  await t.maju(60 * MENIT);
+  const terlama = () => Math.max(...t.tanya.slice(1).map((x, i) => x - t.tanya[i])) / 1000;
+  assert.ok(terlama() <= 20, `jeda terlama ${terlama()} detik`);
+  assert.ok(t.tanya.length <= 320, `${t.tanya.length} pertanyaan dalam satu jam`);
+  // Internet yang hilang sebentar juga belum membuatnya jarang.
+  t.mati = true;
+  await t.maju(5 * MENIT);
+  t.mati = false;
+  await t.maju(MENIT);
+  assert.ok(terlama() <= 20, `jeda terlama ${terlama()} detik setelah internet sempat hilang`);
+  t.sambungan.at(-1).putus(4404);
 });
 
 test('server yang mati tidak diserbu halaman yang terlupa, tetapi layar yang menyala mencoba saat itu juga', async (uji) => {

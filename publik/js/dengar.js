@@ -1,6 +1,6 @@
 // Halaman pendengar.
 import { $, ambil, api, simpan, tampil, tidur, tulis } from './umum.js';
-import { bidang, hitungan, jeda, kodeDari, laporanLayar, layarDengar, linkDengar, pencatat, penunggu } from './hitung.js';
+import { akhiriYangLewat, bidang, hitungan, jeda, kodeDari, laporanLayar, layarDengar, linkDengar, pencatat, penunggu } from './hitung.js';
 import { sambungKabar } from './kabel.js';
 import { bisaRtc, langgan, tungguPulih, ukur } from './rtc.js';
 import { buatPemutar, caraBawaan } from './suara.js';
@@ -249,7 +249,8 @@ async function pantau() {
   if (bangun) lalu.saat = kini;
   lalu.tahan = pemutar.tertahan() ? lalu.tahan || kini : 0;
   s.tertahan = !!lalu.tahan && kini - lalu.tahan > 1_500;
-  if (sudahBosan(s.tahap !== 'tunggu' || !!s.ruang.siaran, kini)) {
+  if (s.tahap !== 'dengar') s.ruang = akhiriYangLewat(s.ruang, kini + bedaJam);
+  if (sudahBosan(s.tahap === 'dengar' || !!s.ruang.siaran, kini)) {
     hentikan();
     s.bosan = true;
   } else if (s.tahap === 'dengar') {

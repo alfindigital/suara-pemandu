@@ -1,6 +1,7 @@
 // Pintu HTTP dan WebSocket di server/index.js, dengan lingkungan Cloudflare tiruan.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { sidik } from '../server/umum.js';
 import { SfuTiruan, TAWARAN, ambilCatatan } from './bantu.js';
@@ -83,6 +84,8 @@ test('membuat ruang: tertutup kalau belum disetel, perlu sandi, atau terbuka kal
   const buat = async (vars, isi) => (await siapkan(vars).minta('/ruang', { isi: { nama: 'Bus 2', ...isi } })).d.galat;
   assert.equal(await buat({ SANDI_PEMANDU: undefined }), 'belum-dibuka');
   assert.equal(await buat({ SANDI_PEMANDU: 'umroh-2027!' }, { sandi: 'umroh-2027!' }), 'belum-dibuka', 'sandi 11 huruf terlalu mudah ditebak');
+  const contoh = /^SANDI_PEMANDU=(.+)$/m.exec(readFileSync(new URL('../.dev.vars.example', import.meta.url), 'utf8'))[1].trim();
+  assert.equal(await buat({ SANDI_PEMANDU: contoh }, { sandi: contoh }), 'belum-dibuka', 'contoh yang lupa diganti tertulis di repo publik, jadi tidak boleh berlaku');
   assert.equal(await buat({}), 'sandi');
   assert.equal(await buat({}, { sandi: 'sandi yang benar' }), undefined);
   assert.equal(await buat({ BUKA_UNTUK_UMUM: 'ya' }), undefined);

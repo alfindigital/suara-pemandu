@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { IntiKuota } from '../server/kuota.js';
 import { IntiRuang } from '../server/ruang.js';
+import { GalatSfu } from '../server/sfu.js';
 import { sidik } from '../server/umum.js';
 import { SfuTiruan, ambilCatatan, simpananMap } from './bantu.js';
 
@@ -324,6 +325,52 @@ test('Cloudflare mati total: penutupan dicoba enam kali dalam sepuluh menit, lal
   assert.equal(t.kuota.terpakai(), 90 * 60, 'jatah tidak dikembalikan kalau suaranya belum pasti berhenti');
   assert.equal(t.simpanan.kapan, t.ruang.r.habis, 'alarm berikutnya baru saat ruang dihapus');
   assert.deepEqual(ambilCatatan(), ['ruang: penutupan siaran tidak terkonfirmasi, dilepas']);
+});
+
+// HP lama yang sudah digantikan masih mengirim suara, dan Cloudflare menolak menutup sumbernya saja.
+async function sumberLamaMembandel() {
+  const t = await siapkan();
+  await t.siaran();
+  await t.masuk();
+  const lama = t.ruang.r.siaran.sesi;
+  const tutup = t.sfu.tutup.bind(t.sfu);
+  t.sfu.tutup = async (id) => { if (id === lama) throw new GalatSfu('tutup', 503, 'temporarily_unavailable_error'); return tutup(id); };
+  await t.siaran();
+  return t;
+}
+const HANYA_SUMBER = ['ruang: sumber lama tidak terkonfirmasi padam, dilepas'];
+
+test('menekan Mulai berulang kali tidak menghabiskan percobaan menutup sumber lama', async () => {
+  const t = await sumberLamaMembandel();
+  await t.ruang.akhiri(KUNCI);
+  for (let i = 0; i < 12; i += 1) assert.deepEqual(await t.ruang.siarkan(KUNCI, 'tawaran', '0'), { galat: 'sfu' });
+  assert.equal(t.ruang.r.sisa.length, 1, 'sumbernya masih dicatat');
+  assert.equal(Object.keys(t.ruang.r.slot).length, 1, 'suaranya masih mengalir, jadi tempatnya belum dilepas');
+  assert.equal(t.sfu.mengalir().length, 1);
+  assert.equal(t.kuota.terpakai(), 5400, 'pesanannya masih utuh');
+  await t.maju(15 * MENIT);
+  assert.deepEqual([t.ruang.r.siaran, t.ruang.r.sisa, Object.keys(t.ruang.r.slot)], [null, [], []]);
+  assert.equal(t.kuota.terpakai(), 5400, 'tidak pernah pasti padam, jadi tidak dikembalikan');
+  assert.ok(ambilCatatan().length >= 1);
+});
+
+test('sumber lama yang tidak pernah pasti padam: sisa pesanan tidak dikembalikan walau siaran barunya berakhir rapi', async () => {
+  const t = await sumberLamaMembandel();
+  await t.maju(15 * MENIT);
+  assert.deepEqual(t.ruang.r.sisa, []);
+  assert.deepEqual(ambilCatatan(), HANYA_SUMBER);
+  await t.siaran();
+  await t.maju(MENIT);
+  await t.ruang.akhiri(KUNCI);
+  assert.deepEqual([t.ruang.r.siaran, Object.keys(t.ruang.r.slot)], [null, []]);
+  assert.equal(t.kuota.terpakai(), 5400);
+
+  // Siaran berikutnya bersih lagi.
+  await t.siaran();
+  await t.masuk();
+  await t.maju(MENIT);
+  await t.ruang.akhiri(KUNCI);
+  assert.equal(t.kuota.terpakai(), 5460);
 });
 
 test('pemeriksaan berkala tiap 5 menit, dan tidak menulis apa pun selama tenang', async () => {

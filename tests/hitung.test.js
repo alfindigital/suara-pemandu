@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BATAS_TUNGGU, bacaPandu, bidang, hitungan, jamDinding, jeda, jedaKabar, kalimatGalat, kodeDari, lama, laporanLayar, layarDengar, layarPandu, linkDengar, linkPindah, pencatat, penunggu, tulisKode } from '../publik/js/hitung.js';
+import { BATAS_TUNGGU, akhiriYangLewat, bacaPandu, bidang, hitungan, jamDinding, jeda, jedaKabar, kalimatGalat, kodeDari, lama, laporanLayar, layarDengar, layarPandu, linkDengar, linkPindah, pencatat, penunggu, tulisKode } from '../publik/js/hitung.js';
 
 const KUNCI = 'abcdefghijklmnopqrstuvwxyz_-0123';
 
@@ -66,6 +66,23 @@ test('hitungan menunggu tetap benar di tab yang dijarangkan, dan HP yang tertidu
   tungguSelama(b, awal, 5);
   assert.equal(b(false, awal + 200 * MENIT), false, 'HP bangun setelah tertidur lama');
   assert.equal(tungguSelama(b, awal + 200 * MENIT + 250, 60).bosan, true);
+});
+
+test('internet hilang saat siaran: halaman berhenti menunggu satu jam setelah batas waktu siaran itu', () => {
+  const awal = Date.UTC(2027, 1, 8);
+  let ruang = { nama: 'Bus 2', jam: awal, siaran: { nomor: 'a', habis: awal + 90 * MENIT }, akhir: null, batas: { pendengar: 10 } };
+  const b = penunggu();
+  let kini = awal;
+  for (; kini < awal + 600 * MENIT; kini += 250) {
+    ruang = akhiriYangLewat(ruang, kini);
+    assert.equal(!!ruang.siaran, kini < awal + 90 * MENIT);
+    if (b(!!ruang.siaran, kini)) break;
+  }
+  assert.equal(Math.round((kini - awal) / MENIT), 150);
+  assert.deepEqual(ruang.akhir, { sebab: 'waktu', jam: awal + 90 * MENIT });
+  assert.equal(ruang.jam, awal, 'kabar server berikutnya tetap diterima');
+  assert.equal(layarDengar({ ruang, ingin: false, bosan: true }).judul, 'Berhenti menunggu');
+  assert.equal(akhiriYangLewat(ruang, kini), ruang);
 });
 
 test('bidang payung naik mengikuti keras suara dan tidak pernah lewat 8', () => {
