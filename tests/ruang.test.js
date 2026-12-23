@@ -175,10 +175,35 @@ test('pemandu pindah HP: siaran lama ditutup dan nomor lama tidak berlaku', asyn
   const a = await t.siaran();
   const lama = t.sfu.semua.get(t.ruang.r.siaran.sesi);
   const b = await t.siaran();
-  assert.equal(lama.terbuka, false);
   assert.deepEqual(await t.ruang.siap(KUNCI, a.nomor), { galat: 'berganti' });
   assert.equal(t.ruang.keadaan().siaran.nomor, b.nomor);
+  await t.maju(2_000);
+  assert.equal(lama.terbuka, false, 'ditutup alarm paling lama dua detik kemudian');
   assert.deepEqual(t.ruang.r.sisa, []);
+});
+
+test('pemandu menyambung lagi tanpa menunggu sambungan lamanya tertutup', async () => {
+  const t = await siapkan();
+  await t.siaran();
+  let lepaskan;
+  t.sfu.tunda = (langkah) => (langkah === 'tutup' ? new Promise((r) => { lepaskan = r; }) : undefined);
+  const b = await t.siaran(); // macet selamanya kalau penutupannya ditunggu
+  assert.equal(t.ruang.keadaan().siaran.nomor, b.nomor);
+  const alarm = t.maju(2_000);
+  await new Promise((r) => { setImmediate(r); });
+  lepaskan();
+  await alarm;
+  assert.deepEqual(t.ruang.r.sisa, []);
+});
+
+test('menyambung ulang terus-menerus tidak menumpuk sambungan lama', async () => {
+  const t = await siapkan();
+  for (let i = 0; i < 30; i += 1) {
+    await t.siaran();
+    assert.ok(t.ruang.r.sisa.length <= 4, String(t.ruang.r.sisa.length));
+  }
+  await t.maju(5_000);
+  assert.equal([...t.sfu.semua.values()].filter((x) => x.terbuka).length, 1);
 });
 
 test('penutupan gagal: jatah belum dikembalikan, dicoba lagi sampai pasti', async () => {

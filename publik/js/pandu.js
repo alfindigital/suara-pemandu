@@ -3,7 +3,7 @@ import { $, api, catatRuang, ruangKu, tampil, tidur, tulis } from './umum.js';
 import { HILANG, SENYAP, bacaPandu, bidang, hitungan, jamDinding, jeda, laporanLayar, layarPandu, linkDengar, linkPindah, pencatat, tulisKode } from './hitung.js';
 import { sambungKabar } from './kabel.js';
 import { jalurQr } from './qr.js';
-import { bisaRtc, galat, terbitkan, ukur } from './rtc.js';
+import { bisaRtc, galat, terbitkan, tungguPulih, ukur } from './rtc.js';
 
 const MIK_LAMA_HILANG = 20_000; // Cloudflare melepas suara yang 30 detik tanpa paket, jadi disiarkan ulang sebelum itu
 const TANPA_BUNYI = 20_000;
@@ -19,7 +19,8 @@ const s = {
   alasan: kunci ? '' : 'kunci',
   bisu: false,
   mik: 'ok', // ok, dipakai (aplikasi lain), senyap
-  coba: 0,
+  putus: false, // sedang siaran, tetapi sambungan suaranya hilang
+  gagal: '', // alasan upaya terakhir tidak tersambung
   yakin: false, // sedang ditanya sebelum mengakhiri
   kabarPutus: false,
 };
@@ -100,18 +101,28 @@ async function jagaLayar() {
   layarNyala = await navigator.wakeLock.request('screen').catch(() => null);
 }
 
-function berhenti(alasan) {
-  putaran += 1;
+function lepas() {
   if (pc) pc.close();
   pc = null;
+  rekaman.baru();
+}
+
+function berhenti(alasan) {
+  putaran += 1;
+  lepas();
   matikan(mik);
   mik = null;
   if (layarNyala) layarNyala.release().catch(() => {});
   layarNyala = null;
   mati = null;
-  rekaman.baru();
-  Object.assign(s, { tahap: 'diam', alasan, bisu: false, mik: 'ok', coba: 0, yakin: false });
+  Object.assign(s, { tahap: 'diam', alasan, bisu: false, mik: 'ok', putus: false, gagal: '', yakin: false });
   gambar();
+}
+
+function lanjut() {
+  lalu.saat = Date.now();
+  lalu.sambung = lalu.saat;
+  Object.assign(s, { tahap: 'siar', putus: false, gagal: '' });
 }
 
 async function adaPaket(sambungan) {
@@ -137,9 +148,8 @@ async function siarkan(batal) {
     if (batal()) throw galat('batal');
     if (d.galat) throw galat(d.galat);
     pc = baru.pc;
-    const kini = Date.now();
-    lalu = { paket: 0, saat: kini, bunyi: kini, energi: 0, durasi: 0 };
-    Object.assign(s, { tahap: 'siar', coba: 0 });
+    lalu = { paket: 0, bunyi: Date.now(), energi: 0, durasi: 0 };
+    lanjut();
     terima(d);
     return '';
   } catch (e) {
@@ -152,17 +162,27 @@ async function sambung(lanjutan) {
   putaran += 1;
   const giliran = putaran;
   const batal = () => giliran !== putaran;
-  if (pc) pc.close();
-  pc = null;
-  rekaman.baru();
+  // Server ditanya dulu: jangan merebut siaran yang sudah dilanjutkan dari HP lain, atau yang sudah berakhir.
+  const tanya = async () => {
+    const d = await api(`/ruang/${kode}`);
+    if (batal()) return false;
+    s.gagal = d.galat || '';
+    terima(d);
+    return d.galat !== 'jaringan';
+  };
+  s.tahap = lanjutan ? 'ulang' : 'sambung';
   for (let ke = 1; !batal(); ke += 1) {
-    Object.assign(s, { tahap: lanjutan ? 'ulang' : 'sambung', coba: ke - 1 });
     gambar();
     if (lanjutan) {
-      // Sebelum menyambung lagi: jangan merebut siaran yang sudah dilanjutkan dari HP lain, atau yang sudah berakhir.
-      terima(await api(`/ruang/${kode}`));
+      const hasil = await tungguPulih(pc, { paket: lalu.paket, tanya, batal });
       if (batal()) return;
+      if (hasil === 'hidup') {
+        lanjut();
+        gambar();
+        return;
+      }
     }
+    lepas();
     if (trekKu().readyState === 'live' && !trekKu().muted) {
       const hasil = await siarkan(batal);
       if (batal()) return;
@@ -176,6 +196,8 @@ async function sambung(lanjutan) {
         berhenti(hasil);
         return;
       }
+      s.gagal = hasil;
+      gambar();
     } else await gantiMik();
     await tidur(jeda(ke));
   }
@@ -204,9 +226,11 @@ async function mulai() {
 }
 
 async function akhiri() {
-  berhenti('');
-  s.tahap = 'tutup';
+  putaran += 1;
+  matikan(mik); // mikrofon mati saat ini juga
+  Object.assign(s, { tahap: 'tutup', yakin: false });
   gambar();
+  // Sambungannya ditutup sesudah server menjawab. Kalau HP memutus lebih dulu, Cloudflare baru menjawab 5 detik kemudian.
   let d;
   for (let ke = 1; ke <= 3; ke += 1) {
     d = await api(`/ruang/${kode}/selesai`, {}, kunci);
@@ -249,6 +273,12 @@ function terima(d) {
   gambar();
 }
 
+// Kabar dari server berarti internetnya sudah kembali, jadi tidak perlu menunggu giliran mencoba berikutnya.
+function saatKabar(d) {
+  terima(d);
+  if (!d.galat && s.tahap === 'ulang' && s.gagal === 'jaringan') sambung(true);
+}
+
 // Mikrofon dicabut atau direbut aplikasi lain. Diambil lagi begitu bisa, tanpa mengulang siaran kalau hanya sebentar.
 async function gantiMik() {
   const ini = putaran;
@@ -277,7 +307,10 @@ async function periksaMik(energi, durasi, kini) {
   } else if (lalu.hilang) {
     const lamanya = kini - lalu.hilang;
     lalu.hilang = 0;
-    if (lamanya > MIK_LAMA_HILANG) sambung(true);
+    if (lamanya > MIK_LAMA_HILANG) {
+      lepas();
+      sambung(true);
+    }
   }
 }
 
@@ -286,20 +319,23 @@ async function pantau() {
   if (sibuk || (s.tahap !== 'siar' && s.tahap !== 'ulang')) return;
   sibuk = true;
   const kini = Date.now();
-  if (kini - (lalu.tik || kini) > 4_000) lalu.saat = kini; // HP baru bangun: beri waktu sebelum menilai putus
+  if (kini - (lalu.tik || kini) > 4_000) Object.assign(lalu, { saat: kini, sambung: kini }); // HP baru bangun: beri waktu sebelum menilai putus
   lalu.tik = kini;
   const ini = pc;
   const u = ini && (await ukur(ini).catch(() => null));
   if (u && pc === ini && s.tahap === 'siar') {
     const [energi, durasi] = [u.energi - lalu.energi, u.durasi - lalu.durasi];
+    // Browser tetap menghitung paket terkirim walau sambungannya hilang, jadi statusnya dinilai terpisah.
+    const status = ini.connectionState;
+    s.putus = status !== 'connected';
+    if (!s.putus) lalu.sambung = kini;
     rekaman.catat(u.durasi);
     if (u.paket > lalu.paket) lalu.saat = kini;
     Object.assign(lalu, { paket: u.paket, energi: u.energi, durasi: u.durasi });
     $('ukur').dataset.bidang = s.bisu ? 0 : bidang(energi, durasi);
     await periksaMik(energi, durasi, kini);
-    const diam = kini - lalu.saat;
-    const status = ini.connectionState;
-    if (pc === ini && (status === 'failed' || status === 'closed' || diam > (status === 'connected' ? SENYAP : HILANG))) sambung(true);
+    const tamat = status === 'failed' || status === 'closed';
+    if (pc === ini && (tamat || kini - lalu.sambung > HILANG || kini - lalu.saat > SENYAP)) sambung(true);
   }
   gambar();
   sibuk = false;
@@ -372,6 +408,6 @@ else {
   if (alamat.kunci && catatRuang({ kode, kunci, nama: tercatat?.nama || '', habis: Date.now() + 86_400_000 })) history.replaceState(null, '', `#${kode}`);
   siapkanUndangan();
   gambar();
-  if (kunci) kabel = sambungKabar(kode, { kunci, saat: terima });
+  if (kunci) kabel = sambungKabar(kode, { kunci, saat: saatKabar });
   setInterval(pantau, 250);
 }

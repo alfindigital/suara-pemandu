@@ -71,16 +71,18 @@ export class IntiRuang {
       return this.#gagal(e);
     }
     if (this.percobaan !== nomor || this.r !== r || r.siaran?.tutup) {
-      if (this.r) { this.r.sisa.push({ sesi, mid, coba: 0 }); await this.#buangSisa(); }
+      if (this.r) await this.#sisihkan(sesi, mid);
       return { galat: 'berganti' };
     }
     const kini = this.jam();
     const lama = r.siaran;
     const habis = lama?.habis ?? kini + this.batas.menit * MENIT;
     r.siaran = { nomor, sesi, mid, mulai: lama?.mulai ?? kini, habis, aktif: false, bisu: false, hilang: 0, tutup: 0 };
-    if (lama) r.sisa.push({ sesi: lama.sesi, mid: lama.mid, coba: 0 });
-    await this.#buangSisa();
-    await this.#jadwal();
+    if (lama) await this.#sisihkan(lama.sesi, lama.mid);
+    else {
+      await this.#simpan();
+      await this.#jadwal();
+    }
     return { nomor, sdp: jawaban.sdp, habis };
   }
 
@@ -210,11 +212,11 @@ export class IntiRuang {
     }
     if (s?.tutup) await this.#padamkan();
     else if (s && this.jam() >= s.habis) await this.#selesai('waktu');
-    else if (s) {
-      await this.#periksaPemandu(s);
-      if (r.siaran === s && !s.tutup) await this.#sapu();
+    else {
+      await this.#buangSisa();
+      if (s) await this.#periksaPemandu(s);
+      if (s && r.siaran === s && !s.tutup) await this.#sapu();
     }
-    await this.#buangSisa();
     await this.#jadwal();
   }
 
@@ -257,7 +259,7 @@ export class IntiRuang {
     const { r } = this;
     const s = r.siaran;
     // Setelah pemandu menyambung ulang, sebagian pendengar masih menempel di sumber lama. Itu juga harus padam.
-    const beres = (await this.#pastiTutup(s.sesi, s.mid)) && (await this.#buangSisa());
+    const beres = (await Promise.all([this.#pastiTutup(s.sesi, s.mid), this.#buangSisa()])).every(Boolean);
     if (r.siaran !== s) return true;
     if (!beres && s.tutup < COBA_TUTUP) {
       s.tutup += 1;
@@ -341,6 +343,15 @@ export class IntiRuang {
     if (!benar.length) return;
     await this.#lepas(benar);
     this.kabari('pemandu');
+  }
+
+  // Sumber suara yang diganti ditutup alarm sedetik lagi, bukan ditunggu di sini. Cloudflare baru menjawab setelah
+  // 5 detik kalau HP-nya sudah pergi, dan selama itu rombongan tidak mendengar apa-apa. Kalau menumpuk, baru ditunggu.
+  async #sisihkan(sesi, mid) {
+    this.r.sisa.push({ sesi, mid, coba: 0 });
+    if (this.r.sisa.length > 4) await this.#buangSisa();
+    else await this.#simpan();
+    await this.#jadwal();
   }
 
   // Sumber suara lama, misalnya setelah pemandu menyambung ulang atau pindah HP.

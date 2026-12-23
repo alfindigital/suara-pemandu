@@ -2,7 +2,7 @@
 import { $, ambil, api, simpan, tampil, tidur, tulis } from './umum.js';
 import { BATAS_TUNGGU, bidang, hitungan, jeda, kodeDari, laporanLayar, layarDengar, linkDengar, pencatat } from './hitung.js';
 import { sambungKabar } from './kabel.js';
-import { bisaRtc, langgan, ukur } from './rtc.js';
+import { bisaRtc, langgan, tungguPulih, ukur } from './rtc.js';
 import { buatPemutar, caraBawaan } from './suara.js';
 
 const kode = kodeDari(location.hash);
@@ -25,7 +25,8 @@ let kabel = null;
 let pemutar = null;
 let aliran = null;
 let pc = null;
-let nomor = '';
+let nomor = ''; // siaran yang tersambung di pc
+let tujuan = ''; // siaran yang sedang dicoba
 let slot = typeof dulu.slot === 'string' ? dulu.slot : '';
 let putaran = 0; // naik setiap kali upaya lama dibatalkan
 let bedaJam = 0;
@@ -73,27 +74,37 @@ function lepas() {
   if (pemutar) pemutar.lepas();
 }
 
-function hentikan() {
+async function hentikan() {
+  const lama = pc;
+  const tempat = slot;
   putaran += 1;
+  pc = null;
+  slot = '';
   lepas();
   if (pemutar) pemutar.tutup();
   pemutar = null;
-  if (slot) api(`/ruang/${kode}/pergi`, { slot });
-  slot = '';
   mati = null;
   Object.assign(s, { ingin: false, tahap: 'diam', pernah: false, galat: '', tertahan: false, bosan: false });
   catat();
+  // Bunyinya sudah berhenti. Server dikabari sebelum sambungannya diputus, alasannya ada di masuk().
+  if (tempat) await api(`/ruang/${kode}/pergi`, { slot: tempat });
+  if (lama) lama.close();
 }
 
 // Satu upaya masuk. Mengembalikan '' kalau suara tersambung, atau alasan gagalnya.
 async function masuk(batal) {
   const d = await api(`/ruang/${kode}/dengar`, slot ? { slot } : {});
-  if (d.galat) return d.galat;
-  if (!s.ingin) {
-    api(`/ruang/${kode}/pergi`, { slot: d.slot });
+  if (batal()) {
+    // Upaya ini sudah diganti atau dihentikan. Tempat yang terlanjur diberikan dikembalikan.
+    if (d.slot && d.slot !== slot) api(`/ruang/${kode}/pergi`, { slot: d.slot });
     return 'batal';
   }
+  // Sambungan lama baru dilepas di sini. Cloudflare menutup sesi yang masih hidup dalam 0,3 detik, tetapi butuh
+  // 5 detik kalau HP memutusnya lebih dulu. Selama tidak ada internet, sambungan itu masih bisa hidup lagi.
+  if (d.galat !== 'jaringan') lepas();
+  if (d.galat) return d.galat;
   slot = d.slot;
+  tujuan = d.nomor;
   catat();
   try {
     const baru = await langgan(d.sdp, (sdp) => api(`/ruang/${kode}/jawab`, { slot: d.slot, sdp }), (a) => {
@@ -117,13 +128,14 @@ async function coba(tunda = 0) {
   putaran += 1;
   const giliran = putaran;
   const batal = () => giliran !== putaran;
-  lepas();
-  s.tahap = 'sambung';
+  tujuan = s.ruang.siaran?.nomor || '';
+  Object.assign(s, { tahap: 'sambung', galat: '' });
   gambar();
   if (tunda) await tidur(tunda);
   for (let ke = 1; !batal(); ke += 1) {
     const h = s.ruang.siaran;
     if (!h?.aktif || h.putus) {
+      lepas();
       s.tahap = 'tunggu';
       s.galat = '';
       gambar();
@@ -144,11 +156,41 @@ async function coba(tunda = 0) {
       gambar();
       return;
     }
-    lepas();
+    if (!pc) lepas();
     gambar();
     kabel.periksa();
+    if (hasil === 'jaringan') {
+      pulihkan(jeda(ke));
+      return;
+    }
     await tidur({ penuh: 20_000, laju: 30_000 }[hasil] || jeda(ke + (hasil === 'belum-suara' ? 1 : 0)));
   }
+}
+
+// Sambungan HP ini putus: ditunggu hidup lagi sendiri, atau masuk ulang begitu server terjangkau.
+async function pulihkan(tunda = 0) {
+  putaran += 1;
+  const giliran = putaran;
+  const batal = () => giliran !== putaran;
+  tujuan = nomor;
+  s.tahap = 'sambung';
+  gambar();
+  const tanya = async () => {
+    const d = await api(`/ruang/${kode}`);
+    if (batal()) return false;
+    s.galat = '';
+    terima(d);
+    return d.galat !== 'jaringan';
+  };
+  const hasil = await tungguPulih(pc, { paket: lalu.paket, tanya, batal, tunda });
+  if (batal()) return;
+  if (hasil === 'baru') {
+    coba();
+    return;
+  }
+  Object.assign(s, { tahap: 'dengar', galat: '', sepi: false });
+  lalu.saat = Date.now();
+  gambar();
 }
 
 function terima(d) {
@@ -174,9 +216,15 @@ function terima(d) {
     catat();
   }
   // Seluruh rombongan mendapat kabar pada detik yang sama, jadi masuknya disebar sampai 1,5 detik.
-  const bisaMasuk = h?.aktif && !h.putus && (s.tahap === 'tunggu' || (s.tahap === 'dengar' && h.nomor !== nomor));
-  if (s.ingin && bisaMasuk) coba(Math.random() * 1_500);
+  const lain = s.tahap === 'tunggu' || h?.nomor !== (s.tahap === 'dengar' ? nomor : tujuan);
+  if (s.ingin && h?.aktif && !h.putus && lain) coba(Math.random() * 1_500);
   gambar();
+}
+
+// Kabar dari server berarti internetnya sudah kembali, jadi tidak perlu menunggu giliran mencoba berikutnya.
+function saatKabar(d) {
+  terima(d);
+  if (!d.galat && s.tahap === 'sambung' && s.galat === 'jaringan') pulihkan();
 }
 
 function periksaSuara(u, kini) {
@@ -185,9 +233,9 @@ function periksaSuara(u, kini) {
   s.sepi = diam > 3_000;
   if (s.sepi) kabel.periksa();
   // Tersambung tetapi sepi berarti gangguannya di pihak pemandu, jadi cukup menunggu.
-  // Menyambung ulang hanya kalau sambungan HP ini yang rusak, atau sepi terlalu lama.
+  // Dipulihkan hanya kalau sambungan HP ini yang rusak, atau sepi terlalu lama.
   const rusak = pc.connectionState === 'failed' || pc.connectionState === 'closed' || (pc.connectionState !== 'connected' && s.sepi);
-  if (rusak || diam > 30_000) coba();
+  if (rusak || diam > 30_000) pulihkan();
 }
 
 let sibuk = false;
@@ -280,5 +328,5 @@ addEventListener('pagehide', () => {
 
 if (dulu.mati) lapor('Tadi HP ini menutup halaman saat layar mati, jadi suaranya berhenti. Tekan Dengarkan lagi, lalu lihat caranya di bawah.');
 gambar();
-if (kode) kabel = sambungKabar(kode, { saat: terima });
+if (kode) kabel = sambungKabar(kode, { saat: saatKabar });
 setInterval(pantau, 250);

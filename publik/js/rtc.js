@@ -1,4 +1,6 @@
 // Sambungan suara ke Cloudflare Realtime. Satu sambungan untuk satu suara, searah.
+import { tidur } from './umum.js';
+
 const SETELAN = { iceServers: [{ urls: 'stun:stun.cloudflare.com:3478' }], bundlePolicy: 'max-bundle' };
 
 export const bisaRtc = () => typeof RTCPeerConnection === 'function';
@@ -53,6 +55,29 @@ export const langgan = (sdp, kirim, saatSuara) => dengan(async (pc) => {
   await tersambung(pc);
   return pc;
 });
+
+// Dipakai saat suara putus. Kalau internet hilang di bawah 15 detik, sambungan lama biasanya hidup lagi sendiri.
+// Jadi sambungan itu diawasi sambil menanyai server. `paket` hitungan paket saat putus, `tanya()` benar kalau server terjangkau.
+// Hasilnya 'hidup', 'baru' (server terjangkau, buat sambungan baru), atau 'batal'.
+export async function tungguPulih(pc, { paket, tanya, batal, tunda = 0 }) {
+  let terjangkau = 0; // jam server pertama kali menjawab
+  let nanti = Date.now() + tunda;
+  let ke = 0;
+  while (!batal()) {
+    const status = pc ? pc.connectionState : 'closed';
+    if (status === 'connected' && (await ukur(pc)).paket > paket) return 'hidup';
+    const berharap = status === 'connected' || status === 'disconnected';
+    if (terjangkau && (!berharap || Date.now() - terjangkau > 1_000)) return 'baru';
+    if (!terjangkau && Date.now() >= nanti) {
+      // Di daerah tanpa sinyal, pertanyaan sering menggantung. Yang baru dikirim tanpa menunggu yang lama gagal.
+      ke += 1;
+      nanti = Date.now() + Math.min(10_000, 2_500 + 500 * ke);
+      tanya().then((ya) => { if (ya) terjangkau = terjangkau || Date.now(); });
+    }
+    await tidur(200);
+  }
+  return 'batal';
+}
 
 // Angka yang dipakai: paket lewat, tenaga suara, lama suara, dan detik suara yang benar-benar datang.
 export async function ukur(pc) {

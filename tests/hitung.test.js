@@ -86,11 +86,13 @@ test('setiap keadaan pendengar punya kata, judul, penjelasan, dan tombol yang be
     [{ ingin: true, tahap: 'sambung', pernah: true, ruang: ruang({ siaran: siaran() }) }, 'Menyambung lagi', 'berhenti'],
     [{ ingin: true, tahap: 'sambung', galat: 'jaringan', ruang: ruang({ siaran: siaran() }) }, 'Tidak ada internet', 'berhenti'],
     [{ ingin: true, tahap: 'sambung', galat: 'penuh', ruang: ruang({ siaran: siaran() }) }, 'Ruang ini penuh', 'berhenti'],
+    [{ ingin: true, tahap: 'sambung', galat: 'tidak-tersambung', ruang: ruang({ siaran: siaran() }) }, 'Belum tersambung', 'berhenti'],
     [{ ingin: true, tahap: 'sambung', galat: 'laju', ruang: ruang({ siaran: siaran() }) }, 'Terlalu banyak yang masuk bersamaan', 'berhenti'],
     [{ ingin: true, tahap: 'dengar', ruang: ruang({ siaran: siaran() }) }, 'Suara masuk', 'berhenti'],
     [{ ingin: true, tahap: 'dengar', ruang: ruang({ siaran: siaran({ bisu: true }) }) }, 'Pemandu mematikan mikrofon sebentar', 'berhenti'],
     [{ ingin: true, tahap: 'dengar', ruang: ruang({ siaran: siaran({ putus: true }) }) }, 'Suara pemandu terputus', 'berhenti'],
-    [{ ingin: true, tahap: 'dengar', sepi: true, ruang: ruang({ siaran: siaran() }) }, 'Suara pemandu terputus', 'berhenti'],
+    [{ ingin: true, tahap: 'dengar', sepi: true, ruang: ruang({ siaran: siaran() }) }, 'Suara terputus', 'berhenti'],
+    [{ ingin: true, tahap: 'dengar', sepi: true, ruang: ruang({ siaran: siaran({ putus: true }) }) }, 'Suara pemandu terputus', 'berhenti'],
     [{ ingin: true, tahap: 'dengar', tertahan: true, ruang: ruang({ siaran: siaran() }) }, 'Suara tertahan di HP ini', 'bunyikan'],
   ];
   for (const [s, judul, tombol] of kasus) {
@@ -111,13 +113,15 @@ test('setiap keadaan pemandu punya kata, judul, penjelasan, dan tombol yang bena
     [{ ruang: ruang({ siaran: siaran() }), tahap: 'diam' }, 'Siaran masih berjalan', 'lanjut'],
     [{ ruang: ruang({ siaran: siaran({ aktif: false }) }), tahap: 'diam' }, 'Siap siaran', 'mulai'],
     [{ ruang: r, tahap: 'izin' }, 'Izinkan mikrofon', 'batal'],
-    [{ ruang: r, tahap: 'sambung', coba: 0 }, 'Menyambungkan', 'batal'],
-    [{ ruang: r, tahap: 'sambung', coba: 2 }, 'Belum tersambung', 'batal'],
+    [{ ruang: r, tahap: 'sambung', gagal: '' }, 'Menyambungkan', 'batal'],
+    [{ ruang: r, tahap: 'sambung', gagal: 'tidak-tersambung' }, 'Belum tersambung', 'batal'],
+    [{ ruang: r, tahap: 'sambung', gagal: 'jaringan' }, 'Belum tersambung', 'batal'],
     [{ ruang: r, tahap: 'siar', mik: 'ok' }, 'Sedang siaran', 'siar'],
     [{ ruang: r, tahap: 'siar', mik: 'ok', bisu: true }, 'Mikrofon bisu', 'siar'],
     [{ ruang: r, tahap: 'siar', mik: 'senyap' }, 'Mikrofon tidak menangkap suara', 'siar'],
     [{ ruang: r, tahap: 'siar', mik: 'dipakai', bisu: true }, 'Mikrofon dipakai aplikasi lain', 'siar'],
     [{ ruang: r, tahap: 'ulang' }, 'Sambungan terputus', 'siar'],
+    [{ ruang: r, tahap: 'siar', putus: true, bisu: true, mik: 'senyap' }, 'Sambungan terputus', 'siar'],
     [{ ruang: r, tahap: 'tutup' }, 'Mengakhiri siaran', ''],
     [{ ruang: r, tahap: 'diam', alasan: 'pemandu' }, 'Siaran selesai', 'mulai'],
     [{ ruang: r, tahap: 'diam', alasan: 'waktu' }, 'Siaran berhenti sendiri', 'mulai'],
@@ -133,6 +137,9 @@ test('setiap keadaan pemandu punya kata, judul, penjelasan, dan tombol yang bena
     assert.ok(l.kata && l.kata.length <= 9 && l.rinci, judul);
   }
   assert.match(layarPandu({ ruang: r, tahap: 'diam', alasan: 'waktu' }).rinci, /^Batasnya 1 jam 30 menit sekali siaran/);
+  // Saran pindah jaringan hanya muncul kalau memang jalur suaranya yang tidak tembus.
+  const saran = (gagal) => /data seluler/.test(layarPandu({ ruang: r, tahap: 'sambung', gagal }).rinci);
+  assert.deepEqual(['tidak-tersambung', 'jaringan', 'sfu'].map(saran), [true, false, false]);
 });
 
 test('galat server punya kalimat, dan yang tidak dikenal tidak dibocorkan mentah', () => {
