@@ -22,7 +22,7 @@ test('kebijakan keamanan halaman ketat dan persis', () => {
   const mau = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; media-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'";
   assert.match(baca('publik/_headers'), /^\/\*\n/);
   assert.ok(baca('publik/_headers').includes(`Content-Security-Policy: ${mau}\n`));
-  for (const x of ['X-Content-Type-Options: nosniff', 'Referrer-Policy: no-referrer', 'Permissions-Policy: microphone=(self), camera=(), geolocation=()']) assert.ok(baca('publik/_headers').includes(x), x);
+  for (const x of ['X-Content-Type-Options: nosniff', 'Strict-Transport-Security: max-age=31536000', 'Referrer-Policy: no-referrer', 'Permissions-Policy: microphone=(self), camera=(), geolocation=()']) assert.ok(baca('publik/_headers').includes(x), x);
 });
 
 test('tidak ada alamat luar selain yang perlu', () => {
@@ -118,6 +118,10 @@ test('setiap berkas yang disebut halaman memang ada', () => {
     assert.ok(baca(f).includes('<html lang="id">'), f);
     assert.ok(baca(f).includes('<script src="/js/tema.js"></script>'), f);
   }
+});
+
+test('halaman yang dibuka lewat http pindah ke https sebelum apa pun dijalankan', () => {
+  assert.match(baca('publik/js/tema.js').replace(/^\/\/.*\n/gm, ''), /^if \(!isSecureContext && location\.protocol === 'http:'\) location\.protocol = 'https:';\n/);
 });
 
 test('tombol yang terlihat sejak awal tidak bisa ditekan sebelum skripnya siap', () => {

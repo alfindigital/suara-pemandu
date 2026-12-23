@@ -99,6 +99,12 @@ function pasangMik(aliran) {
 async function jagaLayar() {
   if (!navigator.wakeLock || document.hidden || s.tahap === 'diam') return;
   layarNyala = await navigator.wakeLock.request('screen').catch(() => null);
+  if (s.tahap === 'diam') lepasLayar(); // siarannya berakhir selama menunggu
+}
+
+function lepasLayar() {
+  if (layarNyala) layarNyala.release().catch(() => {});
+  layarNyala = null;
 }
 
 function lepas() {
@@ -112,8 +118,7 @@ function berhenti(alasan) {
   lepas();
   matikan(mik);
   mik = null;
-  if (layarNyala) layarNyala.release().catch(() => {});
-  layarNyala = null;
+  lepasLayar();
   mati = null;
   Object.assign(s, { tahap: 'diam', alasan, bisu: false, mik: 'ok', putus: false, gagal: '', yakin: false });
   gambar();

@@ -1,3 +1,6 @@
+// Mikrofon hanya jalan lewat https, sedangkan domain milik pemasang belum tentu mengalihkan http.
+if (!isSecureContext && location.protocol === 'http:') location.protocol = 'https:';
+
 // Dimuat di <head> tanpa menunggu, supaya halaman tidak berkedip dari terang ke gelap.
 (() => {
   const akar = document.documentElement;
