@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Dengarkan pemandu: Suara Pemandu</title>
+<meta name="description" content="Buka, tekan Dengarkan, lalu suara pemandu masuk ke HP ini. Tanpa aplikasi dan tanpa akun.">
+<meta property="og:title" content="Dengarkan pemandu di HP ini">
+<meta property="og:description" content="Buka, tekan Dengarkan, lalu pakai earphone. Tanpa aplikasi dan tanpa akun.">
+<link rel="icon" href="/ikon/ikon.svg" type="image/svg+xml">
+<link rel="icon" href="/ikon/ikon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="/ikon/ikon-180.png">
+<link rel="stylesheet" href="/css/gaya.css">
+<script src="/js/tema.js"></script>
+<script type="module" src="/js/dengar.js"></script>
+</head>
+<body>
+<a class="lewati" href="#utama">Langsung ke isi</a>
+<header class="atas">
+  <a class="merek" href="/"><img src="/ikon/ikon.svg" width="30" height="30" alt="">Suara Pemandu</a>
+  <button class="tema" id="tema" type="button" hidden>Tema gelap</button>
+</header>
+<main id="utama">
+  <h1 id="nama">Ruang rombongan</h1>
+  <div class="payung">
+    <svg id="ukur" viewBox="-102 -102 204 204" aria-hidden="true" data-bidang="0">
+      <circle r="47"/>
+      <path d="M-19.1 -46.2L-38.3 -92.4Q0 -78 38.3 -92.4L19.1 -46.2A50 50 0 0 0 -19.1 -46.2Z"/>
+      <path d="M19.1 -46.2L38.3 -92.4Q55.2 -55.2 92.4 -38.3L46.2 -19.1A50 50 0 0 0 19.1 -46.2Z"/>
+      <path d="M46.2 -19.1L92.4 -38.3Q78 0 92.4 38.3L46.2 19.1A50 50 0 0 0 46.2 -19.1Z"/>
+      <path d="M46.2 19.1L92.4 38.3Q55.2 55.2 38.3 92.4L19.1 46.2A50 50 0 0 0 46.2 19.1Z"/>
+      <path d="M19.1 46.2L38.3 92.4Q0 78 -38.3 92.4L-19.1 46.2A50 50 0 0 0 19.1 46.2Z"/>
+      <path d="M-19.1 46.2L-38.3 92.4Q-55.2 55.2 -92.4 38.3L-46.2 19.1A50 50 0 0 0 -19.1 46.2Z"/>
+      <path d="M-46.2 19.1L-92.4 38.3Q-78 0 -92.4 -38.3L-46.2 -19.1A50 50 0 0 0 -46.2 19.1Z"/>
+      <path d="M-46.2 -19.1L-92.4 -38.3Q-55.2 -55.2 -38.3 -92.4L-19.1 -46.2A50 50 0 0 0 -46.2 -19.1Z"/>
+    </svg>
+    <div class="tengah"><p class="kata" id="kata">Tunggu</p><p class="detik" id="detik"></p></div>
+  </div>
+  <div class="status" id="status" role="status">
+    <h2 id="judul" tabindex="-1">Membuka ruang</h2>
+    <p id="rinci">Sebentar.</p>
+  </div>
+  <noscript><p class="galat">Halaman ini perlu JavaScript.</p></noscript>
+  <div class="tumpuk">
+    <button class="utama" id="dengar" type="button" hidden>Dengarkan</button>
+    <button class="utama" id="bunyikan" type="button" hidden>Bunyikan lagi</button>
+    <button class="biasa" id="berhenti" type="button" hidden>Berhenti mendengar</button>
+  </div>
+  <p class="laporan" id="laporan" role="status" hidden></p>
+  <form id="masuk" hidden>
+    <label for="isiKode">6 angka dari pemandu</label>
+    <div class="sebaris">
+      <input class="angka6" id="isiKode" inputmode="numeric" autocomplete="off" maxlength="200">
+      <button class="utama" type="submit">Masuk</button>
+    </div>
+    <p class="galat" id="galatKode" role="alert" hidden></p>
+  </form>
+  <details id="bantuan" hidden>
+    <summary>Kalau suara berhenti saat layar terkunci</summary>
+    <div class="isi">
+      <h3>Android</h3>
+      <ol>
+        <li>Buka link ini di Chrome, bukan di dalam aplikasi lain.</li>
+        <li>Matikan mode hemat baterai.</li>
+        <li>Buka Setelan HP, Aplikasi, Chrome, Baterai, lalu pilih Tidak dibatasi. Namanya bisa berbeda di tiap merek.</li>
+      </ol>
+      <h3>iPhone</h3>
+      <ol>
+        <li>Buka link ini di Safari, bukan di dalam aplikasi lain.</li>
+        <li>Tutup aplikasi lain yang sedang memutar musik atau video.</li>
+        <li>Matikan Mode Daya Rendah.</li>
+      </ol>
+      <p>Masih berhenti? Tekan tombol ini, lalu coba kunci layar lagi.</p>
+      <button class="biasa" id="gantiCara" type="button">Pakai cara putar lain</button>
+      <p class="redup" id="cara" role="status"></p>
+      <p>Tetap tidak bisa? Biarkan layar menyala, lalu redupkan.</p>
+    </div>
+  </details>
+  <details id="tahu" hidden>
+    <summary>Kuota data dan rekaman</summary>
+    <div class="isi">
+      <p>Mendengar satu jam memakai data sekitar 14 MB.</p>
+      <p>Aplikasi ini tidak merekam suara. Orang lain yang punya link atau kodenya juga bisa mendengar.</p>
+    </div>
+  </details>
+</main>
+</body>
+</html>

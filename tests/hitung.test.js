@@ -1,0 +1,142 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { bacaPandu, bidang, hitungan, jamDinding, jeda, kalimatGalat, kodeDari, lama, laporanLayar, layarDengar, layarPandu, linkDengar, linkPindah, pencatat, tulisKode } from '../publik/js/hitung.js';
+
+const KUNCI = 'abcdefghijklmnopqrstuvwxyz_-0123';
+
+test('kode dibaca dari angka, angka berspasi, dan link utuh', () => {
+  for (const teks of ['482913', '482 913', ' 482-913 ', '482.913', 'https://contoh.id/d/#482913', '#482913', '482\u00a0913']) assert.equal(kodeDari(teks), '482913', teks);
+  for (const teks of ['', null, undefined, '48291', '4829134', '082913', 'abcdef', 'https://contoh.id/482913', '482913x', '#']) assert.equal(kodeDari(teks), '', String(teks));
+});
+
+test('alamat pemandu: kunci dipisah dari kode, bentuk lain ditolak', () => {
+  assert.deepEqual(bacaPandu('#482913'), { kode: '482913', kunci: '' });
+  assert.deepEqual(bacaPandu(`#482913.${KUNCI}`), { kode: '482913', kunci: KUNCI });
+  for (const x of ['', '#', '#48291', '#482913.', '#482913.pendek', `#482913.${KUNCI}x`, `#482913.${KUNCI} `]) assert.equal(bacaPandu(x), null, x);
+});
+
+test('link rombongan tidak pernah memuat kunci pemandu', () => {
+  assert.equal(linkDengar('https://contoh.id', '482913'), 'https://contoh.id/d/#482913');
+  assert.equal(linkDengar.length, 2, 'linkDengar tidak menerima kunci');
+  assert.ok(linkPindah('https://contoh.id', '482913', KUNCI).endsWith(`/pandu/#482913.${KUNCI}`));
+  assert.deepEqual(bacaPandu(new URL(linkPindah('https://contoh.id', '482913', KUNCI)).hash), { kode: '482913', kunci: KUNCI });
+});
+
+test('penulisan kode, waktu, dan lama', () => {
+  assert.equal(tulisKode('482913'), '482\u00a0913');
+  assert.deepEqual([0, 9.9, 65, 3599, 3600, 3725, -5].map(hitungan), ['0:00', '0:09', '1:05', '59:59', '1:00:00', '1:02:05', '0:00']);
+  assert.deepEqual([0, 40, 60, 750, 3600, 5400, 3665, 86_400, -3].map(lama), ['0 detik', '40 detik', '1 menit', '12 menit 30 detik', '1 jam', '1 jam 30 menit', '1 jam 1 menit', '24 jam', '0 detik']);
+  assert.equal(jamDinding(new Date(2027, 1, 8, 9, 5).getTime()), '09.05');
+});
+
+test('jeda mencoba lagi naik sampai 15 detik dan selalu diacak', () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 9].map((n) => jeda(n, () => 0.5)), [1000, 2000, 4000, 8000, 15_000, 15_000]);
+  assert.deepEqual([0, 1].map((x) => Math.round(jeda(5, () => x))), [12_000, 18_000]);
+});
+
+test('bidang payung naik mengikuti keras suara dan tidak pernah lewat 8', () => {
+  const dariDb = (db) => bidang(10 ** (db / 10), 1);
+  assert.deepEqual([-80, -54, -49, -34, -24, -14, 0].map(dariDb), [0, 0, 1, 4, 6, 8, 8]);
+  for (const x of [[0, 1], [1, 0], [-1, 1], [NaN, 1], [undefined, undefined]]) assert.equal(bidang(...x), 0);
+});
+
+test('detik suara dijumlah melewati sambungan ulang', () => {
+  const p = pencatat();
+  p.catat(10);
+  p.catat(12);
+  p.baru();
+  p.catat(3);
+  p.catat(2);
+  assert.equal(p.total(), 15);
+  p.baru();
+  p.baru();
+  assert.equal(p.total(), 15);
+});
+
+test('laporan layar terkunci jujur ke dua arah', () => {
+  assert.equal(laporanLayar(29, 0), null);
+  assert.deepEqual(laporanLayar(3600, 3590), { baik: true, teks: 'Tadi layar mati 1 jam. Suara tetap masuk selama itu.' });
+  assert.deepEqual(laporanLayar(3600, 50), { baik: false, teks: 'Tadi layar mati 1 jam, tetapi suara hanya masuk 50 detik.' });
+  assert.equal(laporanLayar(100, 94).baik, false);
+  assert.equal(laporanLayar(100, 500).baik, true);
+  assert.match(laporanLayar(120, 3, 'Mikrofon').teks, /tetapi mikrofon hanya merekam 3 detik/);
+});
+
+const BATAS = { pendengar: 10, menit: 90 };
+const siaran = (ubah = {}) => ({ nomor: 'n', aktif: true, bisu: false, putus: false, mulai: 0, habis: 1, ...ubah });
+const ruang = (ubah = {}) => ({ nama: 'Bus 2', jam: 0, siaran: null, akhir: null, batas: BATAS, ...ubah });
+
+test('setiap keadaan pendengar punya kata, judul, penjelasan, dan tombol yang benar', () => {
+  const kasus = [
+    [{ ruang: { galat: 'tanpa-kode' } }, 'Masuk ke ruang', ''],
+    [{ galat: 'tanpa-rtc', ruang: ruang() }, 'Browser ini tidak bisa memutar siaran', ''],
+    [{ ruang: null }, 'Membuka ruang', ''],
+    [{ ruang: null, galat: 'jaringan' }, 'Tidak ada internet', ''],
+    [{ ruang: { galat: 'tidak-ada' } }, 'Ruang ini tidak ada', ''],
+    [{ ruang: ruang() }, 'Pemandu belum mulai', 'dengar'],
+    [{ ruang: ruang({ siaran: siaran() }) }, 'Pemandu sedang siaran', 'dengar'],
+    [{ ruang: ruang({ siaran: siaran({ aktif: false }) }) }, 'Pemandu belum mulai', 'dengar'],
+    [{ ruang: ruang({ akhir: { jam: 0 } }) }, 'Siaran sudah selesai', 'dengar'],
+    [{ ruang: ruang(), bosan: true }, 'Berhenti menunggu', 'dengar'],
+    [{ ruang: ruang({ siaran: siaran() }), galat: 'kuota' }, 'Jatah mendengar situs ini habis', 'dengar'],
+    [{ ingin: true, tahap: 'tunggu', ruang: ruang() }, 'Menunggu pemandu', 'berhenti'],
+    [{ ingin: true, tahap: 'tunggu', ruang: ruang({ siaran: siaran({ aktif: false }) }) }, 'Menunggu pemandu', 'berhenti'],
+    [{ ingin: true, tahap: 'tunggu', ruang: ruang({ akhir: { jam: 0 } }) }, 'Siaran selesai', 'berhenti'],
+    [{ ingin: true, tahap: 'sambung', ruang: ruang({ siaran: siaran() }) }, 'Menyambungkan suara', 'berhenti'],
+    [{ ingin: true, tahap: 'sambung', pernah: true, ruang: ruang({ siaran: siaran() }) }, 'Menyambung lagi', 'berhenti'],
+    [{ ingin: true, tahap: 'sambung', galat: 'jaringan', ruang: ruang({ siaran: siaran() }) }, 'Tidak ada internet', 'berhenti'],
+    [{ ingin: true, tahap: 'sambung', galat: 'penuh', ruang: ruang({ siaran: siaran() }) }, 'Ruang ini penuh', 'berhenti'],
+    [{ ingin: true, tahap: 'sambung', galat: 'laju', ruang: ruang({ siaran: siaran() }) }, 'Terlalu banyak yang masuk bersamaan', 'berhenti'],
+    [{ ingin: true, tahap: 'dengar', ruang: ruang({ siaran: siaran() }) }, 'Suara masuk', 'berhenti'],
+    [{ ingin: true, tahap: 'dengar', ruang: ruang({ siaran: siaran({ bisu: true }) }) }, 'Pemandu mematikan mikrofon sebentar', 'berhenti'],
+    [{ ingin: true, tahap: 'dengar', ruang: ruang({ siaran: siaran({ putus: true }) }) }, 'Suara pemandu terputus', 'berhenti'],
+    [{ ingin: true, tahap: 'dengar', sepi: true, ruang: ruang({ siaran: siaran() }) }, 'Suara pemandu terputus', 'berhenti'],
+    [{ ingin: true, tahap: 'dengar', tertahan: true, ruang: ruang({ siaran: siaran() }) }, 'Suara tertahan di HP ini', 'bunyikan'],
+  ];
+  for (const [s, judul, tombol] of kasus) {
+    const l = layarDengar(s);
+    assert.deepEqual([l.judul, l.tombol], [judul, tombol], JSON.stringify(s));
+    assert.ok(l.kata && l.kata.length <= 9 && l.rinci, judul);
+  }
+});
+
+test('setiap keadaan pemandu punya kata, judul, penjelasan, dan tombol yang benar', () => {
+  const r = ruang();
+  const kasus = [
+    [{ ruang: null, tahap: 'diam' }, 'Membuka ruang', ''],
+    [{ ruang: null, tahap: 'diam', alasan: 'jaringan' }, 'Tidak tersambung ke server', ''],
+    [{ ruang: null, tahap: 'diam', alasan: 'kunci' }, 'HP ini bukan pemegang ruang ini', ''],
+    [{ ruang: r, tahap: 'diam', alasan: 'tidak-ada' }, 'Ruang ini tidak ada', ''],
+    [{ ruang: r, tahap: 'diam' }, 'Siap siaran', 'mulai'],
+    [{ ruang: ruang({ siaran: siaran() }), tahap: 'diam' }, 'Siaran masih berjalan', 'lanjut'],
+    [{ ruang: ruang({ siaran: siaran({ aktif: false }) }), tahap: 'diam' }, 'Siap siaran', 'mulai'],
+    [{ ruang: r, tahap: 'izin' }, 'Izinkan mikrofon', 'batal'],
+    [{ ruang: r, tahap: 'sambung', coba: 0 }, 'Menyambungkan', 'batal'],
+    [{ ruang: r, tahap: 'sambung', coba: 2 }, 'Belum tersambung', 'batal'],
+    [{ ruang: r, tahap: 'siar', mik: 'ok' }, 'Sedang siaran', 'siar'],
+    [{ ruang: r, tahap: 'siar', mik: 'ok', bisu: true }, 'Mikrofon bisu', 'siar'],
+    [{ ruang: r, tahap: 'siar', mik: 'senyap' }, 'Mikrofon tidak menangkap suara', 'siar'],
+    [{ ruang: r, tahap: 'siar', mik: 'dipakai', bisu: true }, 'Mikrofon dipakai aplikasi lain', 'siar'],
+    [{ ruang: r, tahap: 'ulang' }, 'Sambungan terputus', 'siar'],
+    [{ ruang: r, tahap: 'tutup' }, 'Mengakhiri siaran', ''],
+    [{ ruang: r, tahap: 'diam', alasan: 'pemandu' }, 'Siaran selesai', 'mulai'],
+    [{ ruang: r, tahap: 'diam', alasan: 'waktu' }, 'Siaran berhenti sendiri', 'mulai'],
+    [{ ruang: r, tahap: 'diam', alasan: 'putus' }, 'Siaran dihentikan', 'mulai'],
+    [{ ruang: r, tahap: 'diam', alasan: 'pindah' }, 'Siaran dilanjutkan dari HP lain', 'mulai'],
+    [{ ruang: r, tahap: 'diam', alasan: 'izin-ditolak' }, 'Mikrofon belum diizinkan', 'mulai'],
+    [{ ruang: r, tahap: 'diam', alasan: 'tanpa-rtc' }, 'Browser ini tidak bisa siaran', ''],
+    [{ ruang: r, tahap: 'diam', alasan: 'belum-dipasang' }, 'Siaran tidak bisa dimulai', 'mulai'],
+  ];
+  for (const [s, judul, tombol] of kasus) {
+    const l = layarPandu(s);
+    assert.deepEqual([l.judul, l.tombol], [judul, tombol], JSON.stringify(s));
+    assert.ok(l.kata && l.kata.length <= 9 && l.rinci, judul);
+  }
+  assert.match(layarPandu({ ruang: r, tahap: 'diam', alasan: 'waktu' }).rinci, /^Batasnya 1 jam 30 menit sekali siaran/);
+});
+
+test('galat server punya kalimat, dan yang tidak dikenal tidak dibocorkan mentah', () => {
+  assert.equal(kalimatGalat('sandi'), 'Sandi pemandu salah.');
+  assert.equal(kalimatGalat('pengaturan', 'BATAS_MENIT harus bilangan bulat 1 sampai 1440'), 'Pengaturan server salah: BATAS_MENIT harus bilangan bulat 1 sampai 1440.');
+  assert.equal(kalimatGalat('entah'), 'Server sedang bermasalah. Coba lagi sebentar.');
+});

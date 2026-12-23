@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Suara Pemandu: satu orang bicara, satu rombongan mendengar</title>
+<meta name="description" content="Siaran suara satu arah untuk rombongan umroh, wisata, museum, dan kunjungan pabrik. Pemandu bicara dari HP, rombongan membuka satu link tanpa aplikasi.">
+<meta property="og:title" content="Suara Pemandu">
+<meta property="og:description" content="Pemandu bicara dari HP, rombongan mendengar di HP masing-masing. Tanpa aplikasi dan tanpa akun.">
+<link rel="icon" href="/ikon/ikon.svg" type="image/svg+xml">
+<link rel="icon" href="/ikon/ikon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="/ikon/ikon-180.png">
+<link rel="stylesheet" href="/css/gaya.css">
+<script src="/js/tema.js"></script>
+<script type="module" src="/js/beranda.js"></script>
+</head>
+<body>
+<a class="lewati" href="#utama">Langsung ke isi</a>
+<header class="atas">
+  <a class="merek" href="/"><img src="/ikon/ikon.svg" width="30" height="30" alt="">Suara Pemandu</a>
+  <button class="tema" id="tema" type="button" hidden>Tema gelap</button>
+</header>
+<main id="utama" class="lebar depan">
+  <section class="pembuka">
+    <svg class="rombongan" viewBox="0 0 328 92" aria-hidden="true">
+      <g transform="translate(46 46) scale(0.46)">
+        <path class="tua" d="M0 0L-38.3 -92.4Q0 -78 38.3 -92.4Z"/>
+        <path class="muda" d="M0 0L38.3 -92.4Q55.2 -55.2 92.4 -38.3Z"/>
+        <path class="tua" d="M0 0L92.4 -38.3Q78 0 92.4 38.3Z"/>
+        <path class="muda" d="M0 0L92.4 38.3Q55.2 55.2 38.3 92.4Z"/>
+        <path class="tua" d="M0 0L38.3 92.4Q0 78 -38.3 92.4Z"/>
+        <path class="muda" d="M0 0L-38.3 92.4Q-55.2 55.2 -92.4 38.3Z"/>
+        <path class="tua" d="M0 0L-92.4 38.3Q-78 0 -92.4 -38.3Z"/>
+        <path class="muda" d="M0 0L-92.4 -38.3Q-55.2 -55.2 -38.3 -92.4Z"/>
+      </g>
+      <defs>
+        <g id="hp">
+          <rect class="badan" x="-10.5" y="-17.5" width="21" height="35" rx="4"/>
+          <path class="tua" d="M-2.7 -6.5Q0 -5.5 2.7 -6.5Q3.9 -3.9 6.5 -2.7Q5.5 0 6.5 2.7Q3.9 3.9 2.7 6.5Q0 5.5 -2.7 6.5Q-3.9 3.9 -6.5 2.7Q-5.5 0 -6.5 -2.7Q-3.9 -3.9 -2.7 -6.5Z"/>
+        </g>
+      </defs>
+      <use href="#hp" transform="translate(120 28) rotate(-7)"/>
+      <use href="#hp" transform="translate(134 70) rotate(5)"/>
+      <use href="#hp" transform="translate(160 22) rotate(4)"/>
+      <use href="#hp" transform="translate(174 66) rotate(-5)"/>
+      <use href="#hp" transform="translate(200 27) rotate(-3)"/>
+      <use href="#hp" transform="translate(214 71) rotate(7)"/>
+      <use href="#hp" transform="translate(240 21) rotate(6)"/>
+      <use href="#hp" transform="translate(255 65) rotate(-6)"/>
+      <use href="#hp" transform="translate(281 27) rotate(-4)"/>
+      <use href="#hp" transform="translate(297 69) rotate(4)"/>
+    </svg>
+    <h1>Bicara sekali, satu rombongan mendengar</h1>
+    <p>Pemandu bicara dari HP. Rombongan membuka satu link dan mendengar di HP masing-masing, tanpa aplikasi dan tanpa akun.</p>
+  </section>
+  <div class="kanan">
+    <noscript><p class="galat">Halaman ini perlu JavaScript.</p></noscript>
+    <section class="blok">
+      <h2>Pemandu: buat ruang</h2>
+      <form id="buat" class="tumpuk" novalidate>
+        <div>
+          <label for="namaRuang">Nama rombongan</label>
+          <input id="namaRuang" maxlength="60" autocomplete="off" placeholder="Contoh: Umroh Februari, bus 2">
+        </div>
+        <div id="barisSandi" hidden>
+          <label for="sandi">Sandi pemandu</label>
+          <input id="sandi" type="password" maxlength="200" autocomplete="current-password">
+        </div>
+        <p class="galat" id="galatBuat" role="alert" hidden></p>
+        <button class="utama" id="tombolBuat" type="submit">Buat ruang</button>
+      </form>
+    </section>
+    <section class="blok" id="milik" hidden>
+      <h2>Ruang yang dibuat di HP ini</h2>
+      <ul class="ruangku" id="ruangku"></ul>
+    </section>
+    <section class="blok">
+      <h2>Rombongan: masuk dengan kode</h2>
+      <form id="masuk" novalidate>
+        <label for="isiKode">6 angka dari pemandu</label>
+        <div class="sebaris">
+          <input class="angka6" id="isiKode" inputmode="numeric" autocomplete="off" maxlength="200">
+          <button class="biasa" type="submit">Masuk</button>
+        </div>
+        <p class="galat" id="galatKode" role="alert" hidden></p>
+      </form>
+    </section>
+  </div>
+  <div class="kiri">
+    <section class="blok">
+      <h2>Sebelum dipakai di lapangan</h2>
+      <ul class="daftar">
+        <li><strong>Coba dulu dengan layar terkunci.</strong> Sebagian HP menghentikan suara saat layarnya mati. Halaman pendengar melaporkan berapa lama suara tetap masuk.</li>
+        <li><strong>Layar HP pemandu harus menyala</strong> selama siaran, jadi bawa pengisi daya.</li>
+        <li><strong>Rombongan perlu internet dan earphone.</strong> Satu jam mendengar memakai data sekitar 14 MB.</li>
+        <li><strong>Suara tidak direkam aplikasi ini.</strong> Siapa pun yang punya link atau kodenya bisa mendengar.</li>
+      </ul>
+    </section>
+    <section class="blok">
+      <h2>Batas di situs ini</h2>
+      <p class="galat" id="galatBatas" role="alert" hidden></p>
+      <dl id="tabelBatas" hidden>
+        <div><dt>Pendengar tiap ruang</dt><dd id="bPendengar"></dd></div>
+        <div><dt>Lama sekali siaran</dt><dd id="bMenit"></dd></div>
+        <div><dt>Ruang disimpan sejak terakhir dipakai</dt><dd id="bHari"></dd></div>
+        <div><dt>Jatah mendengar semua ruang, 31 hari terakhir</dt><dd id="bJam"></dd></div>
+      </dl>
+      <p class="redup kecil">Perlu lebih? Pasang di akun Cloudflare sendiri, batasnya kamu yang atur.</p>
+    </section>
+  </div>
+</main>
+<footer><a href="https://github.com/alfindigital/suara-pemandu">Kode sumber dan cara memasang sendiri</a></footer>
+</body>
+</html>

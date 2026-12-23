@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Siaran pemandu: Suara Pemandu</title>
+<link rel="icon" href="/ikon/ikon.svg" type="image/svg+xml">
+<link rel="icon" href="/ikon/ikon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="/ikon/ikon-180.png">
+<link rel="stylesheet" href="/css/gaya.css">
+<script src="/js/tema.js"></script>
+<script type="module" src="/js/pandu.js"></script>
+</head>
+<body>
+<a class="lewati" href="#utama">Langsung ke isi</a>
+<header class="atas">
+  <a class="merek" href="/"><img src="/ikon/ikon.svg" width="30" height="30" alt="">Suara Pemandu</a>
+  <button class="tema" id="tema" type="button" hidden>Tema gelap</button>
+</header>
+<main id="utama" class="lebar">
+  <section>
+    <h1 id="nama">Ruang rombongan</h1>
+    <div class="payung" id="payung" hidden>
+      <svg id="ukur" viewBox="-102 -102 204 204" aria-hidden="true" data-bidang="0">
+        <circle r="47"/>
+        <path d="M-19.1 -46.2L-38.3 -92.4Q0 -78 38.3 -92.4L19.1 -46.2A50 50 0 0 0 -19.1 -46.2Z"/>
+        <path d="M19.1 -46.2L38.3 -92.4Q55.2 -55.2 92.4 -38.3L46.2 -19.1A50 50 0 0 0 19.1 -46.2Z"/>
+        <path d="M46.2 -19.1L92.4 -38.3Q78 0 92.4 38.3L46.2 19.1A50 50 0 0 0 46.2 -19.1Z"/>
+        <path d="M46.2 19.1L92.4 38.3Q55.2 55.2 38.3 92.4L19.1 46.2A50 50 0 0 0 46.2 19.1Z"/>
+        <path d="M19.1 46.2L38.3 92.4Q0 78 -38.3 92.4L-19.1 46.2A50 50 0 0 0 19.1 46.2Z"/>
+        <path d="M-19.1 46.2L-38.3 92.4Q-55.2 55.2 -92.4 38.3L-46.2 19.1A50 50 0 0 0 -19.1 46.2Z"/>
+        <path d="M-46.2 19.1L-92.4 38.3Q-78 0 -92.4 -38.3L-46.2 -19.1A50 50 0 0 0 -46.2 19.1Z"/>
+        <path d="M-46.2 -19.1L-92.4 -38.3Q-55.2 -55.2 -38.3 -92.4L-19.1 -46.2A50 50 0 0 0 -46.2 -19.1Z"/>
+      </svg>
+      <div class="tengah"><p class="kata" id="kata"></p><p class="detik" id="detik"></p></div>
+    </div>
+    <div class="status" id="status" role="status">
+      <h2 id="judul" tabindex="-1">Membuka ruang</h2>
+      <p id="rinci">Sebentar.</p>
+    </div>
+    <noscript><p class="galat">Halaman ini perlu JavaScript.</p></noscript>
+    <div class="tumpuk">
+      <p class="galat" id="kabarPutus" hidden>HP ini sedang tidak tersambung ke server. Jumlah pendengar bisa tertinggal.</p>
+      <div id="siar" hidden>
+        <p class="angka"><strong id="jumlah">0</strong> <span id="batas">mendengar</span></p>
+        <p class="redup" id="sampai"></p>
+      </div>
+      <button class="utama" id="mulai" type="button" hidden>Mulai siaran</button>
+      <button class="utama" id="bisu" type="button" hidden>Bisukan mikrofon</button>
+      <button class="biasa" id="akhiri" type="button" hidden>Akhiri siaran</button>
+      <div class="tumpuk" id="yakin" hidden>
+        <p id="tanyaAkhiri">Akhiri siaran untuk semua pendengar?</p>
+        <div class="berdua">
+          <button class="biasa" id="ya" type="button">Ya, akhiri</button>
+          <button class="biasa" id="tidak" type="button">Tetap siaran</button>
+        </div>
+      </div>
+      <button class="biasa" id="batal" type="button" hidden>Batalkan</button>
+      <a class="utama" id="keDengar" href="/d/" hidden>Buka halaman pendengar</a>
+      <a class="utama" id="baru" href="/" hidden>Ke halaman depan</a>
+    </div>
+    <p class="laporan" id="laporan" role="status" hidden></p>
+  </section>
+  <section id="samping" hidden>
+    <details class="undangan" id="undangan" open>
+      <summary>Ajak rombongan masuk</summary>
+      <div class="isi">
+        <svg class="qr" id="qr" role="img" aria-label="Kode QR untuk masuk ke ruang ini"><path id="jalurQr"/></svg>
+        <p class="kode" id="kode"></p>
+        <p>Pindai kode QR dengan kamera HP, atau buka <strong id="situs"></strong> lalu ketik kodenya.</p>
+        <button class="biasa" id="bagikan" type="button" hidden>Bagikan link rombongan</button>
+        <button class="biasa" id="salin" type="button">Salin link rombongan</button>
+        <p class="redup" id="disalin" role="status"></p>
+      </div>
+    </details>
+    <details>
+      <summary>Pindah ke HP pemandu lain</summary>
+      <div class="isi">
+        <p>Link ini berisi kunci ruang. Siapa pun yang membukanya bisa bicara ke rombonganmu. Kirim hanya ke HP yang akan dipakai siaran.</p>
+        <button class="biasa" id="salinPandu" type="button">Salin link pemandu</button>
+        <p class="redup" id="panduDisalin" role="status"></p>
+      </div>
+    </details>
+  </section>
+</main>
+</body>
+</html>
