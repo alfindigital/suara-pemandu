@@ -1,0 +1,20 @@
+{
+  "name": "suara-pemandu",
+  "version": "1.0.0",
+  "description": "Satu orang bicara, seluruh rombongan mendengar di HP masing-masing. Dipasang di akun Cloudflare sendiri.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node tools/test.js",
+    "start": "npx wrangler dev",
+    "ikon": "node tools/buat-ikon.js"
+  },
+  "cloudflare": {
+    "bindings": {
+      "REALTIME_APP_ID": { "description": "App ID dari dasbor Cloudflare, menu [Realtime, Serverless SFU](https://dash.cloudflare.com/?to=/:account/realtime/sfu). Buat satu app dulu." },
+      "REALTIME_APP_SECRET": { "description": "App Secret dari app yang sama. Hanya tampil sekali saat app dibuat." },
+      "SANDI_PEMANDU": { "description": "Sandi yang diketik pemandu saat membuat ruang. Karang sendiri, minimal 12 karakter, lalu bagikan ke pemandu saja." }
+    }
+  }
+}

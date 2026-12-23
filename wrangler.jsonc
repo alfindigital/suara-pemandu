@@ -1,0 +1,27 @@
+// Pengaturan bawaan untuk dipasang di akun Cloudflare sendiri. Penjelasan tiap batas ada di README.
+{
+  "name": "suara-pemandu",
+  "main": "server/index.js",
+  "compatibility_date": "2026-12-17",
+  "assets": {
+    "directory": "./publik",
+    "binding": "ASET",
+    "run_worker_first": ["/api/*"],
+    "not_found_handling": "404-page"
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "RUANG", "class_name": "Ruang" },
+      { "name": "KUOTA", "class_name": "Kuota" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Ruang", "Kuota"] }],
+  "ratelimits": [{ "name": "LAJU", "namespace_id": "8301", "simple": { "limit": 600, "period": 60 } }],
+  "vars": {
+    "BUKA_UNTUK_UMUM": "tidak",
+    "BATAS_PENDENGAR": "100",
+    "BATAS_MENIT": "240",
+    "BATAS_JAM_DENGAR": "40000",
+    "UMUR_RUANG_HARI": "30"
+  }
+}
