@@ -35,7 +35,7 @@ Perlu akun Cloudflare. Paket gratis cukup untuk mulai.
 
 1. Buka [Realtime, Serverless SFU](https://dash.cloudflare.com/?to=/:account/realtime/sfu) di dasbor Cloudflare, lalu buat satu app. Simpan App ID dan App Secret. Secret hanya tampil sekali.
 2. Tekan tombol di bawah, lalu isi App ID, App Secret, dan sandi pemandu karanganmu.
-3. Buka alamat situsmu. Untuk membuat ruang, pemandu mengetik sandi itu.
+3. Buka alamat situsmu. Alamat yang baru dibuat kadang perlu satu menit sebelum menjawab. Untuk membuat ruang, pemandu mengetik sandi itu.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/alfindigital/suara-pemandu)
 
@@ -64,7 +64,7 @@ Ubah di `wrangler.jsonc`, bagian `vars`. Isian yang salah menghentikan server, s
 
 ### Biaya
 
-Cloudflare Realtime memberi 1.000 GB gratis tiap bulan, lalu USD 0.05 per GB ([harga resmi](https://developers.cloudflare.com/realtime/sfu/pricing/), dicek 23 Desember 2026). Batas bawaan 40.000 jam mendengar kira-kira 540 GB.
+Cloudflare Realtime memberi 1.000 GB gratis tiap bulan, lalu USD 0.05 per GB ([harga resmi](https://developers.cloudflare.com/realtime/sfu/platform/pricing/), dicek 23 Desember 2026). Batas bawaan 40.000 jam mendengar kira-kira 540 GB.
 
 Jatah dihitung dari lama mendengar, bukan dari meteran Cloudflare. Orang yang mengubah halaman pemandu bisa mengirim suara lebih besar, jadi beri sandi pemandu hanya ke orang yang kamu percaya.
 

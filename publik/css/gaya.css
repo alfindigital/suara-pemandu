@@ -154,9 +154,9 @@ details > :last-child { padding-bottom: 20px; }
 .ruangku a { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; border-bottom: 1px solid var(--halus); color: var(--ink); font-weight: 700; overflow-wrap: anywhere; }
 .ruangku span { font-family: var(--rambu); white-space: nowrap; }
 dl { display: grid; }
-dl div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--halus); }
-dt { color: var(--muted); }
-dd { font-weight: 700; text-align: right; }
+dl div { display: flex; flex-wrap: wrap; gap: 0 16px; padding: 10px 0; border-bottom: 1px solid var(--halus); }
+dt { flex: 1 1 8em; color: var(--muted); }
+dd { font-weight: 700; }
 
 footer { border-top: 1px solid var(--halus); padding: 12px 16px 24px; text-align: center; font-size: 0.9375rem; color: var(--muted); }
 footer a { display: inline-flex; align-items: center; min-height: 48px; }
