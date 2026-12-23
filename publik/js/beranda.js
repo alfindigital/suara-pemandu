@@ -70,4 +70,7 @@ async function muatBatas() {
 
 gambarRuang();
 muatBatas();
+// Tombol baru aktif setelah skrip siap. Di jaringan lambat, ketukan yang terlalu cepat akan hilang begitu saja.
+$('tombolBuat').disabled = false;
+$('tombolMasuk').disabled = false;
 addEventListener('pageshow', (e) => { if (e.persisted) gambarRuang(); });

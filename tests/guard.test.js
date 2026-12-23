@@ -120,6 +120,23 @@ test('setiap berkas yang disebut halaman memang ada', () => {
   }
 });
 
+test('tombol yang terlihat sejak awal tidak bisa ditekan sebelum skripnya siap', () => {
+  for (const f of html) {
+    for (const [tombol] of baca(f).replace(/<form[^>]*hidden>[\s\S]*?<\/form>/g, '').matchAll(/<button[^>]*type="submit"[^>]*>/g)) assert.match(tombol, /\sdisabled/, `${f}: ${tombol}`);
+  }
+  assert.equal(baca('publik/js/beranda.js').match(/\$\('tombol\w+'\)\.disabled = false;\n/g).length, 3);
+});
+
+test('setiap halaman mengunduh semua modulnya serentak', () => {
+  for (const [f, nama] of Object.entries(HALAMAN)) {
+    const perlu = new Set();
+    const telusur = (n) => { for (const [, dari] of impor(baca(`publik/js/${n}.js`))) if (!perlu.has(dari.slice(2, -3))) { perlu.add(dari.slice(2, -3)); telusur(dari.slice(2, -3)); } };
+    telusur(nama);
+    const diunduh = [...baca(f).matchAll(/rel="modulepreload" href="\/js\/(\w+)\.js"/g)].map((m) => m[1]);
+    assert.deepEqual(diunduh.sort(), [...perlu].sort(), f);
+  }
+});
+
 test('payung di halaman pemandu dan pendengar sama persis', () => {
   const bidang = (f) => [...baca(f).matchAll(/<path d="(M[^"]+)"\/>/g)].map((m) => m[1]);
   assert.equal(bidang('publik/pandu/index.html').length, 8);

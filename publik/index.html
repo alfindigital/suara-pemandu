@@ -13,6 +13,8 @@
 <link rel="stylesheet" href="/css/gaya.css">
 <script src="/js/tema.js"></script>
 <script type="module" src="/js/beranda.js"></script>
+<link rel="modulepreload" href="/js/umum.js">
+<link rel="modulepreload" href="/js/hitung.js">
 </head>
 <body>
 <a class="lewati" href="#utama">Langsung ke isi</a>
@@ -67,7 +69,7 @@
           <input id="sandi" type="password" maxlength="200" autocomplete="current-password">
         </div>
         <p class="galat" id="galatBuat" role="alert" hidden></p>
-        <button class="utama" id="tombolBuat" type="submit">Buat ruang</button>
+        <button class="utama" id="tombolBuat" type="submit" disabled>Buat ruang</button>
       </form>
     </section>
     <section class="blok" id="milik" hidden>
@@ -80,7 +82,7 @@
         <label for="isiKode">6 angka dari pemandu</label>
         <div class="sebaris">
           <input class="angka6" id="isiKode" inputmode="numeric" autocomplete="off" maxlength="200">
-          <button class="biasa" type="submit">Masuk</button>
+          <button class="biasa" id="tombolMasuk" type="submit" disabled>Masuk</button>
         </div>
         <p class="galat" id="galatKode" role="alert" hidden></p>
       </form>
