@@ -46,6 +46,7 @@ export function buatPemutar(cara, judul) {
   let sumber = null;
   let alat = null;
   let nada = null;
+  let lewat = 0; // detik yang dibunyikan <audio> di sambungan sebelumnya
 
   if (cara === 'alat') {
     if (navigator.audioSession) navigator.audioSession.type = 'playback';
@@ -62,9 +63,6 @@ export function buatPemutar(cara, judul) {
   } else {
     nada = new Audio(nadaSunyi());
     nada.loop = true;
-    // Tombol jeda di layar kunci Chrome hanya sampai ke nada ini, jadi suara pemandu mengikutinya.
-    nada.addEventListener('pause', () => audio.pause());
-    nada.addEventListener('play', () => putar(audio));
   }
 
   const bangunkan = () => {
@@ -76,6 +74,9 @@ export function buatPemutar(cara, judul) {
   if ('mediaSession' in navigator && typeof MediaMetadata === 'function') {
     navigator.mediaSession.metadata = new MediaMetadata({ title: judul, artist: 'Suara Pemandu', artwork: [{ src: '/ikon/ikon-512.png', sizes: '512x512', type: 'image/png' }] });
     navigator.mediaSession.setActionHandler('play', bangunkan);
+    // Jeda bawaan Chrome hanya sampai ke nada, jadi tombolnya ditangani sendiri. Telepon dan aplikasi lain juga menjeda nada,
+    // tetapi suaranya dibiarkan jalan: Chrome Android membekukan halaman yang diam semenit, lalu suaranya tidak kembali.
+    navigator.mediaSession.setActionHandler('pause', nada && (() => { audio.pause(); nada.pause(); }));
   }
   bangunkan();
 
@@ -93,8 +94,11 @@ export function buatPemutar(cara, judul) {
     lepas() {
       if (sumber) sumber.disconnect();
       sumber = null;
+      lewat += audio.currentTime;
       audio.srcObject = null;
     },
+    // Detik yang benar-benar dibunyikan. Browser tetap menghitung suara yang datang walau pemutarnya sedang ditahan.
+    detik: () => (alat ? alat.currentTime : lewat + audio.currentTime),
     // Benar kalau HP menahan bunyi, misalnya karena telepon masuk atau tombol jeda di layar kunci.
     tertahan: () => (alat ? alat.state !== 'running' : nada.paused || (!!audio.srcObject && audio.paused)),
     tutup() {

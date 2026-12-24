@@ -170,6 +170,13 @@ test('layar pemandu diminta menyala di setiap ketukan', () => {
   assert.match(baca('publik/js/pandu.js'), /\ndocument\.addEventListener\('click', jagaLayar\);\n/);
 });
 
+test('laporan layar pendengar dihitung sebelum pemutarnya dibangunkan', () => {
+  // Suara yang datang tetap dihitung browser walau pemutarnya ditahan. Hitungan pemutar sendiri melompati waktu tertahan begitu ia dibangunkan.
+  const f = baca('publik/js/dengar.js');
+  assert.match(f, /\n  if \(mati\) laporkanLayar\(\);\n  if \(pemutar\) pemutar\.bangunkan\(\);\n/);
+  assert.match(f, /Math\.min\(suara\.total\(\) - awal, dibunyikan\)/);
+});
+
 test('sasaran ketuk minimal 48px', () => {
   const css = baca('publik/css/gaya.css');
   for (const k of ['button\\.utama, a\\.utama', 'button\\.biasa', 'input', 'summary', '\\.merek', '\\.tema', 'footer a', '\\.ruangku a']) {

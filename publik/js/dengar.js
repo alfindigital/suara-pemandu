@@ -31,7 +31,7 @@ let slot = typeof dulu.slot === 'string' ? dulu.slot : '';
 let putaran = 0; // naik setiap kali upaya lama dibatalkan
 let bedaJam = 0;
 let sudahBosan = penunggu();
-let mati = null; // { sejak, suara } selama layar terkunci
+let mati = null; // { sejak, suara, bunyi } selama layar terkunci
 let lalu = {};
 
 const catat = () => simpan('sessionStorage', CATATAN, s.ingin ? { slot, mati: mati ? mati.sejak : 0 } : null);
@@ -267,14 +267,15 @@ async function pantau() {
   sibuk = false;
 }
 
-// Saat layar menyala lagi: bandingkan lama layar mati dengan detik suara yang benar-benar masuk.
+// Saat layar menyala lagi: bandingkan lama layar mati dengan detik suara yang masuk dan yang dibunyikan.
 async function laporkanLayar() {
-  const { sejak, suara: awal } = mati;
+  const { sejak, suara: awal, bunyi } = mati;
+  const dibunyikan = pemutar.detik() - bunyi;
   const kini = Date.now();
   mati = null;
   catat();
   if (pc) suara.catat((await ukur(pc).catch(() => ({ nyata: 0 }))).nyata);
-  const masukSelama = suara.total() - awal;
+  const masukSelama = Math.min(suara.total() - awal, dibunyikan);
   await kabel.tanya();
   const habis = !s.ruang?.siaran && s.ruang?.akhir ? s.ruang.akhir.jam - bedaJam : kini;
   const l = laporanLayar((Math.min(kini, habis) - sejak) / 1000, masukSelama);
@@ -314,12 +315,12 @@ $('masuk').addEventListener('submit', (e) => {
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    if (s.tahap === 'dengar') mati = { sejak: Date.now(), suara: suara.total() };
+    if (s.tahap === 'dengar') mati = { sejak: Date.now(), suara: suara.total(), bunyi: pemutar.detik() };
     catat();
     return;
   }
-  if (pemutar) pemutar.bangunkan();
   if (mati) laporkanLayar();
+  if (pemutar) pemutar.bangunkan();
 });
 addEventListener('hashchange', () => location.reload());
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });

@@ -22,24 +22,62 @@ test('Web Audio hanya dipakai mulai iOS 17.6, karena versi sebelumnya menghentik
   ]) assert.equal(caraBawaan(ua, sentuh), cara, ua);
 });
 
-test('tombol jeda di layar kunci hanya sampai ke nada bantu, dan suara pemandu mengikutinya', () => {
-  const dibuat = [];
-  globalThis.Audio = class extends EventTarget {
-    constructor() { super(); this.paused = true; dibuat.push(this); }
-    setAttribute() {}
-    removeAttribute() {}
-    load() {}
-    async play() { if (this.paused) { this.paused = false; this.dispatchEvent(new Event('play')); } }
-    pause() { if (!this.paused) { this.paused = true; this.dispatchEvent(new Event('pause')); } }
-  };
+// <audio> tiruan. Sumber baru memulai hitungannya dari nol, seperti di browser.
+const dibuat = [];
+globalThis.Audio = class extends EventTarget {
+  constructor() { super(); Object.assign(this, { paused: true, currentTime: 0, sumber: null }); dibuat.push(this); }
+  get srcObject() { return this.sumber; }
+  set srcObject(v) { this.sumber = v; this.currentTime = 0; }
+  setAttribute() {}
+  removeAttribute() {}
+  load() {}
+  async play() { if (this.paused) { this.paused = false; this.dispatchEvent(new Event('play')); } }
+  pause() { if (!this.paused) { this.paused = true; this.dispatchEvent(new Event('pause')); } }
+};
+const tombol = {};
+globalThis.MediaMetadata = class {};
+Object.defineProperty(navigator, 'mediaSession', { configurable: true, value: { setActionHandler: (nama, f) => { tombol[nama] = f; } } });
+
+test('tombol jeda di layar kunci menghentikan suara, sedangkan telepon dan aplikasi lain tidak', () => {
+  dibuat.length = 0;
   const p = buatPemutar('elemen', 'Bus 2');
   const [suara, nada] = dibuat;
   p.pasang({});
   assert.deepEqual([suara.paused, nada.paused, p.tertahan()], [false, false, false]);
-  nada.pause();
-  assert.deepEqual([suara.paused, p.tertahan()], [true, true]);
+  nada.pause(); // telepon atau aplikasi lain: Chrome hanya menjeda nadanya
+  assert.equal(suara.paused, false, 'halaman yang diam semenit dibekukan Chrome Android, lalu suaranya tidak kembali');
   nada.play();
-  assert.deepEqual([suara.paused, p.tertahan()], [false, false]);
+  tombol.pause();
+  assert.deepEqual([suara.paused, nada.paused, p.tertahan()], [true, true, true]);
+  tombol.play();
+  assert.deepEqual([suara.paused, nada.paused, p.tertahan()], [false, false, false]);
   p.tutup();
   assert.deepEqual([suara.paused, nada.paused], [true, true]);
+});
+
+test('detik yang dibunyikan berlanjut melewati sambungan ulang, di kedua cara putar', () => {
+  dibuat.length = 0;
+  const p = buatPemutar('elemen', 'Bus 2');
+  p.pasang({});
+  dibuat[0].currentTime = 40;
+  assert.equal(p.detik(), 40);
+  p.lepas();
+  p.pasang({});
+  dibuat[0].currentTime = 5;
+  assert.equal(p.detik(), 45);
+  p.tutup();
+
+  const alat = { state: 'running', currentTime: 7, destination: {} };
+  const simpul = () => ({ gain: {}, frequency: {}, connect() {}, disconnect() {}, start() {} });
+  Object.assign(alat, { createGain: simpul, createOscillator: simpul, createMediaStreamSource: simpul, resume: async () => {}, close: async () => {} });
+  globalThis.window = { AudioContext: function AudioContext() { return alat; } };
+  const q = buatPemutar('alat', 'Bus 2');
+  q.pasang({});
+  alat.currentTime = 30;
+  q.lepas();
+  q.pasang({});
+  alat.currentTime = 32;
+  assert.equal(q.detik(), 32);
+  assert.equal(tombol.pause, null, 'jeda bawaan browser yang berlaku di cara ini');
+  q.tutup();
 });
