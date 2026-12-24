@@ -319,8 +319,8 @@ document.addEventListener('visibilitychange', () => {
     catat();
     return;
   }
-  if (mati) laporkanLayar();
   if (pemutar) pemutar.bangunkan();
+  if (mati) laporkanLayar();
 });
 addEventListener('hashchange', () => location.reload());
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });

@@ -1,10 +1,11 @@
-// Penjaga layar pemandu, diambil dari pandu.js lalu dijalankan dengan browser tiruan yang jawabannya bisa ditunda.
+// Penjaga layar pemandu dan laporan layar pendengar, diambil dari halamannya lalu dijalankan dengan browser tiruan.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { laporanLayar } from '../publik/js/hitung.js';
 
-const sumber = readFileSync(new URL('../publik/js/pandu.js', import.meta.url), 'utf8');
-const fungsi = (nama) => new RegExp(`\\n((?:async )?function ${nama}\\(\\) \\{[\\s\\S]*?\\n\\})\\n`).exec(sumber)[1];
+const [pandu, dengar] = ['pandu', 'dengar'].map((x) => readFileSync(new URL(`../publik/js/${x}.js`, import.meta.url), 'utf8'));
+const fungsi = (nama, sumber = pandu) => new RegExp(`\\n((?:async )?function ${nama}\\(\\) \\{[\\s\\S]*?\\n\\})\\n`).exec(sumber)[1];
 const beres = () => new Promise((r) => { setImmediate(r); });
 
 function siapkan() {
@@ -66,4 +67,29 @@ test('layar pemandu diminta lagi sesudah dilepas sistem', async () => {
   assert.equal(a.antre.length, 1);
   await a.beri();
   assert.equal(a.dipegang.size, 1);
+});
+
+test('laporan layar pendengar menghitung detik yang dibunyikan, bukan hanya yang datang', async () => {
+  const saatLayar = /\ndocument\.addEventListener\('visibilitychange', (\(\) => \{[\s\S]*?\n\})\);\n/.exec(dengar)[1];
+  const laporan = async (dijedaDi) => {
+    let detik = 0;
+    let bangun = Infinity;
+    const teks = [];
+    const nama = {
+      s: { tahap: 'dengar', ruang: { siaran: {} } }, suara: { total: () => 500 + detik, catat() {} }, pc: {}, bedaJam: 0, document: { hidden: true }, Date: { now: () => detik * 1_000 },
+      pemutar: { detik: () => 300 + Math.min(detik, dijedaDi) + Math.max(0, detik - bangun), bangunkan() { bangun = detik; } },
+      ukur: async () => { detik += 3; return { nyata: 0 }; }, // selama ditunggu, suaranya sudah berbunyi lagi
+      kabel: { tanya: async () => {} }, catat() {}, lapor: (t) => teks.push(t), laporanLayar,
+    };
+    const kejadian = new Function(...Object.keys(nama), `let mati = null;\n${fungsi('laporkanLayar', dengar)}\nreturn ${saatLayar};`)(...Object.values(nama));
+    kejadian();
+    detik = 40;
+    nama.document.hidden = false;
+    kejadian();
+    await beres();
+    assert.equal(bangun, 40, 'pemutarnya harus dibangunkan');
+    return teks.join();
+  };
+  assert.equal(await laporan(Infinity), 'Tadi layar mati 40 detik. Suara tetap masuk selama itu.');
+  assert.match(await laporan(5), /^Tadi layar mati 40 detik, tetapi suara hanya masuk 5 detik\. /);
 });
