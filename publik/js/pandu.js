@@ -98,9 +98,13 @@ function pasangMik(aliran) {
 }
 
 // Layar yang mati menghentikan mikrofon di banyak HP. Kalau browser menolak, kalimat di layar sudah mengingatkan.
+// Safari hanya mengizinkannya dalam 5 detik setelah ketukan, jadi diminta di setiap ketukan selama belum dipegang.
 async function jagaLayar() {
-  if (!navigator.wakeLock || document.hidden || s.tahap === 'diam') return;
-  layarNyala = await navigator.wakeLock.request('screen').catch(() => null);
+  if (!navigator.wakeLock || document.hidden || s.tahap === 'diam' || layarNyala?.released === false) return;
+  const baru = await navigator.wakeLock.request('screen').catch(() => null);
+  if (!baru) return;
+  lepasLayar(); // dua permintaan bisa dijawab berurutan, dan hanya satu yang dipegang
+  layarNyala = baru;
   if (s.tahap === 'diam') lepasLayar(); // siarannya berakhir selama menunggu
 }
 
@@ -233,7 +237,6 @@ async function mulai() {
     if (giliran === putaran) berhenti(e.galat);
     return;
   }
-  jagaLayar();
   sambung(false);
 }
 
@@ -400,6 +403,7 @@ $('bisu').addEventListener('click', () => {
 $('akhiri').addEventListener('click', () => { s.yakin = true; gambar(); $('tidak').focus(); });
 $('tidak').addEventListener('click', () => { s.yakin = false; gambar(); $('akhiri').focus(); });
 $('ya').addEventListener('click', akhiri);
+document.addEventListener('click', jagaLayar);
 
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden) {

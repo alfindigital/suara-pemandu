@@ -62,6 +62,14 @@ test('tidak ada dependensi, dan rahasia tidak ikut di pengaturan', () => {
   for (const baris of baca('.dev.vars.example').trim().split('\n')) assert.match(baris, /^[A-Z_]+=isi-[a-z-]+$/);
 });
 
+test('wrangler selalu dipanggil versi terbarunya', () => {
+  // Versi lama yang sudah terpasang di komputer menolak compatibility_date yang lebih baru, lalu server lokal tidak menyala.
+  for (const f of ['package.json', 'README.md']) {
+    assert.match(baca(f), /npx wrangler@latest/, f);
+    assert.doesNotMatch(baca(f), /npx wrangler(?!@latest)/, f);
+  }
+});
+
 test('pemasang baru dan demo mulai tertutup, dan jatah demo kecil', () => {
   const vars = (f) => JSON.parse(baca(f).replace(/^\s*\/\/.*$/gm, '')).vars;
   // Cloudflare menagih data yang keluar dan belum punya batas biaya untuk Realtime. Jatah di sini menghitung jam saja.
@@ -154,6 +162,12 @@ test('nada bantu cukup panjang untuk sesi media Chrome', () => {
   // Diukur di Chrome: bunyi 4 detik hanya dapat sesi sementara, 6 detik dapat sesi penuh.
   const detik = Number(/function nadaSunyi\(detik = (\d+)\)/.exec(baca('publik/js/suara.js'))[1]);
   assert.ok(detik >= 6, `${detik} detik`);
+});
+
+test('layar pemandu diminta menyala di setiap ketukan', () => {
+  // Safari menolaknya kalau ketukan terakhir sudah lewat 5 detik, sedangkan izin mikrofon bisa dijawab lebih lama.
+  // iOS 16 juga menolaknya saat pemandu kembali dari aplikasi lain, sampai layarnya diketuk lagi.
+  assert.match(baca('publik/js/pandu.js'), /\ndocument\.addEventListener\('click', jagaLayar\);\n/);
 });
 
 test('sasaran ketuk minimal 48px', () => {

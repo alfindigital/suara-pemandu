@@ -7,7 +7,7 @@
   "license": "MIT",
   "scripts": {
     "test": "node tools/test.js",
-    "start": "npx wrangler dev",
+    "start": "npx wrangler@latest dev",
     "ikon": "node tools/buat-ikon.js"
   },
   "cloudflare": {

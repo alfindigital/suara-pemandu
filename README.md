@@ -16,7 +16,7 @@ Kalau sinyal terputus, kedua pihak menyambung lagi sendiri. Siaran bisa dilanjut
 
 ## Coba dulu dengan layar terkunci
 
-Sebagian HP menghentikan suara dari browser saat layarnya mati. Aplikasi ini memakai dua cara putar supaya itu tidak terjadi, satu untuk iPhone dan satu untuk Android. **Keduanya belum diuji di HP sungguhan dalam waktu lama.**
+Sebagian HP menghentikan suara dari browser saat layarnya mati. Aplikasi ini memakai dua cara putar supaya itu tidak terjadi, satu untuk iPhone mulai iOS 17.6 dan satu untuk HP lain. **Keduanya belum diuji di HP sungguhan dalam waktu lama.**
 
 Uji sendiri dengan HP rombonganmu sebelum berangkat: tekan Dengarkan, kunci layar 10 menit, lalu buka lagi. Halaman pendengar menulis berapa lama layar mati dan berapa lama suara benar-benar masuk.
 

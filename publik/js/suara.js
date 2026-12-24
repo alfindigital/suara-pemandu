@@ -1,13 +1,18 @@
 // Memutar suara pemandu, dengan dua cara, karena HP berbeda-beda saat layarnya terkunci:
 //
-// "alat"    iPhone dan iPad. Suara lewat Web Audio, elemen <audio> tetap dipasangi suara yang sama tetapi bisu.
+// "alat"    iPhone dan iPad mulai iOS 17.6. Suara lewat Web Audio, elemen <audio> tetap dipasangi suara yang sama
+//           tetapi bisu. Versi sebelumnya menghentikan Web Audio begitu layar terkunci (bug WebKit 261554).
 // "elemen"  Selain itu. Elemen <audio> berbunyi langsung, ditemani nada yang tidak terdengar supaya Chrome
 //           menganggap halaman ini pemutar musik dan tidak menidurkannya.
 //
 // Pembagian caranya dipelajari dari silent-disco oleh rundmt (MIT), github.com/rundmt/silent-disco.
 // Panjang nadanya beda: Chrome hanya memberi sesi media penuh untuk bunyi minimal 5 detik.
 
-export const caraBawaan = () => (/iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) ? 'alat' : 'elemen');
+export function caraBawaan(ua = navigator.userAgent, sentuh = navigator.maxTouchPoints) {
+  const apel = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && sentuh > 1);
+  const [, besar, kecil] = /(?:OS |Version\/)(\d+)[._](\d+)/.exec(ua) || [];
+  return apel && besar * 100 + Number(kecil) >= 1706 ? 'alat' : 'elemen';
+}
 
 // Nada 20 Hz sekeras -60 dB. Telinga tidak mendengarnya, Chrome menghitungnya sebagai bunyi.
 function nadaSunyi(detik = 10) {
@@ -57,6 +62,9 @@ export function buatPemutar(cara, judul) {
   } else {
     nada = new Audio(nadaSunyi());
     nada.loop = true;
+    // Tombol jeda di layar kunci Chrome hanya sampai ke nada ini, jadi suara pemandu mengikutinya.
+    nada.addEventListener('pause', () => audio.pause());
+    nada.addEventListener('play', () => putar(audio));
   }
 
   const bangunkan = () => {
